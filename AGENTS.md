@@ -91,8 +91,9 @@ Observed on the live site. None of it is documented, so check again before relyi
 
 ## Packaging and releases
 
-- `lint`, `build` and `sign` in `package.json` each have an `--ignore-files` list. **Add every new
-  development-only file or folder to all three**, or it ships inside the add-on.
+- `web-ext-config.cjs` holds the options for `lint`, `build` and `sign`. **Add every new
+  development-only file or folder to its `ignoreFiles`**, or it ships inside the add-on. The file
+  runs as code in the release job, so keep it to plain settings.
 - `web-ext` and everything it depends on are fixed by `package-lock.json`, because the release job
   holds the Mozilla credentials and can write to the repository. In workflows use
   `npm ci --ignore-scripts`, never `npx` or `npm install`, and keep `persist-credentials: false`.
