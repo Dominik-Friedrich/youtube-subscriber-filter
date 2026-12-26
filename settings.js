@@ -96,29 +96,47 @@
 
   const nameOf = (entry) => entry.title || entry.handle || entry.id;
 
+  /**
+   * Redraws a list without losing keyboard focus: it returns to the same control,
+   * or to the one now in its place, or to `fallback`.
+   */
+  function redraw(container, nodes, fallback) {
+    const focusable = () => [...container.querySelectorAll("a, button")];
+    const index = focusable().indexOf(document.activeElement);
+    const key = document.activeElement.dataset.key;
+    container.replaceChildren(...nodes);
+    if (index < 0) return;
+    const now = focusable();
+    const target = now.find((el) => el.dataset.key === key) || now[Math.min(index, now.length - 1)] || fallback;
+    target.focus({ preventScroll: true });
+  }
+
   function channelLink(entry) {
     const link = document.createElement("a");
     link.href = "https://www.youtube.com/channel/" + entry.id;
     link.target = "_blank";
     link.rel = "noreferrer";
     link.textContent = nameOf(entry);
+    link.dataset.key = "link:" + entry.id;
     return link;
   }
 
-  function makeButton(text, label, onClick) {
+  function makeButton(text, label, id, onClick) {
     const button = document.createElement("button");
     button.type = "button";
     button.textContent = text;
     button.setAttribute("aria-label", label);
-    button.addEventListener("click", () => onClick(button));
+    button.dataset.key = `${text}:${id}`;
+    button.addEventListener("click", onClick);
     return button;
   }
 
   function renderAllowed() {
     const list = [...allowed.values()].sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
     $("allow-total").textContent = list.length ? `(${list.length.toLocaleString()})` : "";
-    $("allow-list").replaceChildren(
-      ...list.map((entry) => {
+    redraw(
+      $("allow-list"),
+      list.map((entry) => {
         const item = document.createElement("li");
         const name = document.createElement("span");
         name.append(channelLink(entry));
@@ -127,12 +145,13 @@
           handle.textContent = entry.handle;
           name.append(handle);
         }
-        const remove = makeButton("Remove", `Remove ${nameOf(entry)} from the whitelist`, () =>
+        const remove = makeButton("Remove", `Remove ${nameOf(entry)} from the whitelist`, entry.id, () =>
           browser.storage.local.remove(YSF.ALLOW_PREFIX + entry.id),
         );
         item.append(name, remove);
         return item;
       }),
+      $("allow-input"),
     );
   }
 
@@ -175,6 +194,25 @@
     return td;
   };
 
+  const refreshing = new Set(); // channel IDs
+
+  async function refreshChannel(id) {
+    if (refreshing.has(id)) return;
+    refreshing.add(id);
+    $("message").textContent = "";
+    renderChannels();
+    const result = await browser.runtime
+      .sendMessage({ type: "ysf:refresh", id })
+      .catch((error) => ({ error: String(error) }));
+    refreshing.delete(id);
+    renderChannels(); // storage.onChanged brings the new count
+    if (!result?.error) return;
+    $("message").textContent =
+      result.error === "no-youtube-tab"
+        ? "Open YouTube in a tab, then refresh again."
+        : "Couldn't refresh that channel. Try again later.";
+  }
+
   function renderRow(entry) {
     const row = document.createElement("tr");
     const name = cell("");
@@ -182,22 +220,14 @@
 
     const isAllowed = allowed.has(entry.id);
     const hidden = !isAllowed && YSF.decide([entry], settings) === "hide";
-    const refresh = makeButton("Refresh", "Refresh " + nameOf(entry), async () => {
-      refresh.disabled = true;
-      $("message").textContent = "";
-      const result = await browser.runtime.sendMessage({ type: "ysf:refresh", id: entry.id });
-      refresh.disabled = false;
-      if (!result?.error) return; // storage.onChanged redraws the table
-      $("message").textContent =
-        result.error === "no-youtube-tab"
-          ? "Open YouTube in a tab, then refresh again."
-          : "Couldn't refresh that channel. Try again later.";
-    });
+    const refresh = makeButton("Refresh", "Refresh " + nameOf(entry), entry.id, () => refreshChannel(entry.id));
+    // Not `disabled`, which would drop the keyboard focus.
+    refresh.setAttribute("aria-disabled", refreshing.has(entry.id));
     const buttons = document.createElement("div");
     buttons.className = "row-actions";
     if (!isAllowed) {
       buttons.append(
-        makeButton("Whitelist", `Add ${nameOf(entry)} to the whitelist`, () =>
+        makeButton("Whitelist", `Add ${nameOf(entry)} to the whitelist`, entry.id, () =>
           browser.storage.local.set(YSF.allowEntry(entry)),
         ),
       );
@@ -222,7 +252,7 @@
       [c.title, c.handle, c.id].some((v) => v && v.toLowerCase().includes(query)),
     );
     $("total").textContent = channels.length ? `(${channels.length.toLocaleString()})` : "";
-    $("rows").replaceChildren(...matches.slice(0, MAX_ROWS).map(renderRow));
+    redraw($("rows"), matches.slice(0, MAX_ROWS).map(renderRow), $("search"));
     $("empty").hidden = matches.length > 0 && matches.length <= MAX_ROWS;
     $("empty").textContent = !channels.length
       ? "Nothing cached yet. Open the YouTube homepage and channels will appear here."

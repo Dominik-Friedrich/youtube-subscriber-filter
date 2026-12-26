@@ -171,8 +171,9 @@ try:
 
     set_field("minSubscribers", 5000)
     check("before whitelisting", on_page(["low12", "low300", "collabLow", "bare", "domOnly", "later", "slow"]))
-    js(f"[...{row % 'Channel 6'}.querySelectorAll('button')].find(b=>b.textContent==='Whitelist').click()")
+    js(f"const b=[...{row % 'Channel 6'}.querySelectorAll('button')].find(b=>b.textContent==='Whitelist'); b.focus(); b.click()")
     check("a cached channel can be whitelisted", wait(lambda: js(names) == ["Channel 6"]))
+    check("...keeping the keyboard focus in that row", wait(lambda: js("return document.activeElement.dataset.key") == "Refresh:" + cid(6)))
     check("...its result says so", js(f"return {row % 'Channel 6'}.cells[2].textContent"), "Whitelisted")
     check("...and its videos and collaborations appear", on_page(["low12", "bare", "domOnly", "later", "slow"]))
     check("a handle can be added by hand", add("@Low"), "Added Channel 4.")
