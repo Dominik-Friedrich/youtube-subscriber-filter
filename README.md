@@ -61,7 +61,7 @@ It is undocumented and may change.
 even if videos with unknown counts are set to be hidden.
 
 **When a lookup fails** (offline, server error), the video is shown and the failure is not
-cached; the channel can be tried again after a minute. If YouTube answers "too many requests",
+cached; it is looked up again about a minute later, up to ten times. If YouTube answers "too many requests",
 all lookups stop for five minutes.
 
 ## Privacy

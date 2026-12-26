@@ -217,6 +217,7 @@ test("one retry on failure; failures are not cached as results", async () => {
   const failed = await down.service.lookup({ id: make.id(1) });
   assert.equal(failed.count, null);
   assert.ok(failed.error);
+  assert.equal(failed.retry, true);
   assert.deepEqual(down.store, {});
   await down.service.lookup({ id: make.id(1) });
   assert.equal(down.calls.length, 2); // not hammered

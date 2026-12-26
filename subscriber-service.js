@@ -165,13 +165,16 @@
       this.blockedUntil = 0; // epoch ms; no requests until then
     }
 
-    /** ref: { id } | { path } | { videoId } -> channel entry. Never rejects. */
+    /**
+     * ref: { id } | { path } | { videoId } -> channel entry. Never rejects.
+     * `retry` marks a failure that may pass, such as a lost connection.
+     */
     async lookup(ref, hint) {
       try {
         const id = await this.#resolve(ref, hint);
         return id ? await this.channel(id, { hint }) : { count: null, error: "not-found" };
       } catch (error) {
-        return { count: null, error: String(error?.message || error) };
+        return { count: null, error: String(error?.message || error), retry: true };
       }
     }
 

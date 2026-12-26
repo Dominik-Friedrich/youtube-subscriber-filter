@@ -3,12 +3,14 @@
 (() => {
   const { YSF } = globalThis;
   const HOLD_MS = 2500; // longest time a card stays invisible while being looked up
+  const RETRY_MS = 70_000; // the service itself refuses repeats for 60 s
+  const MAX_RETRIES = 10;
   const root = document.documentElement;
 
   let settings = null; // null until storage has been read
   const entries = new Map(); // storage key -> entry; makes cached decisions synchronous
   const videoResults = new Map(); // videoId -> entry; memory only
-  const cards = new WeakMap(); // card element -> { signature, parsed, since, answers, asked }
+  const cards = new WeakMap(); // card element -> { signature, parsed, since, answers, asked, retries }
   let resumeTimer = 0;
 
   // --- Requests on behalf of the background script ------------------------
@@ -94,7 +96,7 @@
     let state = cards.get(card);
     // YouTube reuses elements for other videos, so compare content, not elements.
     if (state && state.signature === signature) return false;
-    state = { signature, parsed, since: Date.now(), answers: new Map(), asked: new Set() };
+    state = { signature, parsed, since: Date.now(), answers: new Map(), asked: new Set(), retries: 0 };
     cards.set(card, state);
     start(card, state);
     return true;
@@ -112,14 +114,40 @@
       state.asked.add(refKey(ref));
       browser.runtime
         .sendMessage({ type: "ysf:lookup", ref })
-        .catch((error) => ({ count: null, error: String(error) }))
+        .catch((error) => ({ count: null, error: String(error), retry: true }))
         .then((entry) => {
-          entry ||= { count: null, error: "no answer" };
+          entry ||= { count: null, error: "no answer", retry: true };
           state.asked.delete(refKey(ref));
           state.answers.set(refKey(ref), entry);
           if (ref.videoId && !entry.error) videoResults.set(ref.videoId, entry);
           update();
+          if (entry.retry) retryLater(card);
         });
+    }
+  }
+
+  // Cards whose lookup failed are shown, and looked up again a little later.
+  const retrying = new Set();
+  let retryTimer = 0;
+
+  function retryLater(card) {
+    retrying.add(card);
+    retryTimer ||= setTimeout(retryFailed, RETRY_MS);
+  }
+
+  function retryFailed() {
+    retryTimer = 0;
+    const due = [...retrying].filter((card) => card.isConnected && cards.has(card));
+    retrying.clear();
+    for (const card of due) {
+      if (!isActive()) {
+        retryLater(card); // nothing to do for now; keep it in mind
+        continue;
+      }
+      const state = cards.get(card);
+      if (state.retries++ >= MAX_RETRIES) continue;
+      for (const [key, answer] of state.answers) if (answer.retry) state.answers.delete(key);
+      start(card, state);
     }
   }
 
