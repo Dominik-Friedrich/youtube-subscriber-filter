@@ -12,8 +12,8 @@
   const cache = new YSF.ChannelCache({ storage: browser.storage.local, getSettings });
   // Firefox unloads this script when idle, so the pause has to be stored.
   const session = browser.storage.session;
-  const onRateLimit = (blockedUntil) => void session.set({ blockedUntil }).catch(console.warn);
-  const service = new YSF.SubscriberService({ transport, cache, getSettings, onRateLimit });
+  const onPause = (blockedUntil) => void session.set({ blockedUntil }).catch(console.warn);
+  const service = new YSF.SubscriberService({ transport, cache, getSettings, onPause });
 
   // Every message waits for this, so no single failure may reject it.
   const ready = Promise.allSettled([

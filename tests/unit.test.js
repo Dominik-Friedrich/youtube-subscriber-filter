@@ -229,10 +229,34 @@ test("one retry on failure; failures are not cached as results", async () => {
 test("HTTP 429 stops all requests for a while", async () => {
   const env = setup({ respond: () => ({ status: 429, text: "" }), over: { maxConcurrent: 1 } });
   let reported = 0;
-  env.service.onRateLimit = (until) => (reported = until);
+  env.service.onPause = (until) => (reported = until);
   await Promise.all([1, 2, 3, 4].map((n) => env.service.lookup({ id: make.id(n) })));
   assert.equal(env.calls.length, 1);
   assert.equal(reported, env.time + 5 * 60_000);
+});
+
+test("requests that keep failing pause all lookups", async () => {
+  let ok = false;
+  const env = setup({ respond: (r) => (ok ? byId("7K subscribers")(r) : { status: 503, text: "" }) });
+  const ask = () => Promise.all(Array.from({ length: 30 }, (_, n) => env.service.lookup({ id: make.id(n) })));
+  assert.ok((await ask()).every((entry) => entry.retry));
+  assert.ok(env.calls.length <= 7, `${env.calls.length} requests`); // 5, plus those already on their way
+  const before = env.calls.length;
+  env.time += 4 * 60_000;
+  await ask();
+  assert.equal(env.calls.length, before);
+  ok = true;
+  env.time += 2 * 60_000;
+  assert.ok((await ask()).every((entry) => entry.count === 7000));
+});
+
+test("a refusal is not worth retrying, and unreadable answers count as failures", async () => {
+  const refused = setup({ respond: () => ({ status: 403, text: "" }) });
+  assert.equal((await refused.service.lookup({ id: make.id(1) })).retry, false);
+  assert.equal(refused.calls.length, 1);
+  const garbled = setup({ respond: () => ({ status: 200, text: "<html>" }), over: { maxConcurrent: 1 } });
+  for (let n = 0; n < 9; n++) await garbled.service.lookup({ id: make.id(n) });
+  assert.equal(garbled.calls.length, 5);
 });
 
 test("refresh bypasses the cache; clear and prune leave settings and whitelist alone", async () => {

@@ -62,7 +62,7 @@ even if videos with unknown counts are set to be hidden.
 
 **When a lookup fails** (offline, server error), the video is shown and the failure is not
 cached; it is looked up again about a minute later, up to ten times. If YouTube answers "too many requests",
-all lookups stop for five minutes.
+or five requests in a row fail, all lookups stop for five minutes.
 
 ## Privacy
 

@@ -142,7 +142,8 @@
   // --- Lookup queue -------------------------------------------------------
 
   const TRANSIENT_MEMORY_MS = 60_000; // how long a failed lookup is not repeated
-  const RATE_LIMIT_PAUSE_MS = 5 * 60_000;
+  const FAILURES_BEFORE_PAUSE = 5;
+  const PAUSE_MS = 5 * 60_000;
 
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -152,17 +153,19 @@
    * @param transport (request, hint) => Promise<{ status, text }>; rejects on network failure
    * @param cache     see cache.js
    * @param getSettings () => settings
-   * @param onRateLimit (until) => void; called when YouTube asks to slow down
+   * @param onPause   (until) => void; called when YouTube asks to slow down or
+   *                  requests keep failing, and all lookups stop for a while
    */
   YSF.SubscriberService = class {
-    constructor({ transport, cache, getSettings, onRateLimit = () => {}, retryDelayMs = 1500, now = Date.now }) {
-      Object.assign(this, { transport, cache, getSettings, onRateLimit, retryDelayMs, now });
+    constructor({ transport, cache, getSettings, onPause = () => {}, retryDelayMs = 1500, now = Date.now }) {
+      Object.assign(this, { transport, cache, getSettings, onPause, retryDelayMs, now });
       this.active = 0;
       this.waiting = [];
       this.inFlight = new Map(); // key -> Promise
       this.failures = new Map(); // key -> epoch ms
       this.videoOwners = new Map(); // videoId -> ref; memory only, never stored
       this.blockedUntil = 0; // epoch ms; no requests until then
+      this.failuresInARow = 0;
     }
 
     /**
@@ -174,7 +177,7 @@
         const id = await this.#resolve(ref, hint);
         return id ? await this.channel(id, { hint }) : { count: null, error: "not-found" };
       } catch (error) {
-        return { count: null, error: String(error?.message || error), retry: true };
+        return { count: null, error: String(error?.message || error), retry: !error?.refused };
       }
     }
 
@@ -252,38 +255,68 @@
       return promise;
     }
 
-    /** One request with one retry for network and server errors. */
+    /** One request, repeated once after a network or server error. */
     async #request(request, hint) {
       for (let attempt = 0; ; attempt++) {
         let failure;
         await this.#acquire();
         try {
-          if (this.now() < this.blockedUntil) throw new Error("rate limited");
-          let response = null;
-          try {
-            response = await this.transport(request, hint);
-          } catch (error) {
-            failure = error;
-          }
-          if (response) {
-            const { status, text } = response;
-            if (status === 200) return JSON.parse(text);
-            if (status === 429) {
-              this.blockedUntil = this.now() + RATE_LIMIT_PAUSE_MS;
-              this.onRateLimit(this.blockedUntil);
-              throw new Error("rate limited");
-            }
-            // Gone, private or malformed: a real answer, just not a useful one.
-            if ([400, 401, 404].includes(status)) return null;
-            failure = new Error("HTTP " + status);
-            if (status < 500) throw failure;
-          }
+          if (this.now() < this.blockedUntil) throw new Error("paused");
+          return await this.#attempt(request, hint);
+        } catch (error) {
+          failure = error;
         } finally {
           this.#release();
         }
-        if (attempt >= 1) throw failure;
+        if (!failure.repeat || attempt >= 1) throw failure;
         await sleep(this.retryDelayMs);
       }
+    }
+
+    /**
+     * Errors may carry `repeat` (worth another try right away) or `refused`
+     * (YouTube said no; asking again later won't help).
+     */
+    async #attempt(request, hint) {
+      let response;
+      try {
+        response = await this.transport(request, hint);
+      } catch (error) {
+        if (error.message === "no-youtube-tab") throw error;
+        throw this.#failed(Object.assign(error, { repeat: true }));
+      }
+      const { status, text } = response;
+      if (status === 429) {
+        this.#pause();
+        throw new Error("rate limited");
+      }
+      // Gone, private or malformed: a real answer, just not a useful one.
+      if ([400, 401, 404].includes(status)) {
+        this.failuresInARow = 0;
+        return null;
+      }
+      if (status !== 200) {
+        const kind = status >= 500 ? { repeat: true } : { refused: true };
+        throw this.#failed(Object.assign(new Error("HTTP " + status), kind));
+      }
+      try {
+        const json = JSON.parse(text);
+        this.failuresInARow = 0;
+        return json;
+      } catch (error) {
+        throw this.#failed(error);
+      }
+    }
+
+    /** Counts a failure. Many in a row mean the problem isn't one channel. */
+    #failed(error) {
+      if (++this.failuresInARow >= FAILURES_BEFORE_PAUSE) this.#pause();
+      return error;
+    }
+
+    #pause() {
+      this.blockedUntil = this.now() + PAUSE_MS;
+      this.onPause(this.blockedUntil);
     }
 
     #acquire() {
