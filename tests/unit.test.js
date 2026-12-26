@@ -136,6 +136,7 @@ test("card data", () => {
 test("settings are validated", () => {
   const s = settings({ minSubscribers: "abc", maxConcurrent: 99, cacheHours: -1, unknownPolicy: "?" });
   assert.deepEqual([s.minSubscribers, s.maxConcurrent, s.cacheHours, s.unknownPolicy], [5000, 6, 1, "allow"]);
+  assert.equal(settings({ minSubscribers: 5_000_000 }).minSubscribers, 1_000_000);
   assert.equal(settings({ cacheHours: 48 }).cacheUnit, "hours"); // saved before units existed
   assert.equal(settings({ cacheUnit: "days" }).cacheUnit, "days");
   assert.equal(settings({ cacheUnit: "toString" }).cacheUnit, "hours");

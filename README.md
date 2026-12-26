@@ -24,8 +24,8 @@ The toolbar button opens the settings.
 ## What gets hidden
 
 - Only `https://www.youtube.com/`. Search, subscriptions and watch pages are untouched.
-- A video is hidden when its channel is **below** the minimum. Unknown counts are shown
-  (this can be changed).
+- A video is hidden when its channel is **below** the minimum, which can be up to 1,000,000. Unknown
+  counts are shown (this can be changed).
 - YouTube rounds counts down to three digits: "12.3K" is anything from 12,300 to 12,399.
   A video is hidden only if the whole range is below the minimum.
 - Collaborations are hidden only if every channel on them is below the minimum.

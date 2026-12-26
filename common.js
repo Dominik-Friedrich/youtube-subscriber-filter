@@ -18,7 +18,7 @@
 
   // [min, max] for numeric settings
   YSF.LIMITS = Object.freeze({
-    minSubscribers: [0, 1_000_000_000],
+    minSubscribers: [0, 1_000_000], // higher would hide nearly every video
     cacheHours: [1, 8760],
     unknownCacheHours: [0.25, 8760],
     maxConcurrent: [1, 6],
