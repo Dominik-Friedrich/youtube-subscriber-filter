@@ -131,6 +131,20 @@ try:
         driver.switch_to.window(next(h for h in driver.window_handles if h != page))
         return ok or got
 
+    stored = "return browser.storage.local.get('settings').then(s => [s.settings.cacheHours, s.settings.cacheUnit])"
+    field = "const f=document.forms[0].elements; return [f.cacheHours.value, f.cacheUnit.value, f.cacheHours.max]"
+    set_field("cacheHours", 3)
+    set_field("cacheUnit", "days")
+    check("3 days is stored as 72 hours", js(stored), [72, "days"])
+    set_field("cacheUnit", "weeks")
+    check("changing the unit keeps the number", js(stored), [504, "weeks"])
+    set_field("cacheHours", 60)
+    check("more than a year is refused", js(stored), [504, "weeks"])
+    set_field("cacheHours", 2)
+    driver.refresh()
+    wait(lambda: js("return document.querySelectorAll('#rows tr').length") > 0)
+    check("number and unit are still there after reopening", js(field), ["2", "weeks", "52"])
+
     set_field("minSubscribers", 100)
     check("a new threshold applies to open tabs", on_page(["low12", "bare", "domOnly", "shortLow", "shortLow2", "slow"]))
     set_field("includeShorts", False)
@@ -169,6 +183,7 @@ try:
     js("document.getElementById('defaults').click()")
     time.sleep(0.4)
     js("document.getElementById('clear').click()")
+    check("defaults restore 24 hours", js(field)[:2], ["24", "hours"])
     check("clearing empties the cache", wait(lambda: js("return document.querySelectorAll('#rows tr').length") == 0))
     check("...and keeps the whitelist", js(names), ["Channel 6"])
     before = len(yt.log)

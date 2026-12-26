@@ -40,14 +40,28 @@
         </label>
 
         <h2>Lookups</h2>
-        <label class="row">
-          <span>Keep counts for (hours)</span>
-          <input type="number" name="cacheHours" min="1" max="720" step="any" required />
-        </label>
-        <label class="row">
-          <span>Keep unknown results for (hours)</span>
-          <input type="number" name="unknownCacheHours" min="0.25" max="168" step="any" required />
-        </label>
+        <div class="row">
+          <label for="cacheHours">Keep counts for</label>
+          <span class="duration">
+            <input type="number" id="cacheHours" name="cacheHours" step="any" required />
+            <select name="cacheUnit" aria-label="Keep counts for: unit">
+              <option value="hours">hours</option>
+              <option value="days">days</option>
+              <option value="weeks">weeks</option>
+            </select>
+          </span>
+        </div>
+        <div class="row">
+          <label for="unknownCacheHours">Keep unknown results for</label>
+          <span class="duration">
+            <input type="number" id="unknownCacheHours" name="unknownCacheHours" step="any" required />
+            <select name="unknownCacheUnit" aria-label="Keep unknown results for: unit">
+              <option value="hours">hours</option>
+              <option value="days">days</option>
+              <option value="weeks">weeks</option>
+            </select>
+          </span>
+        </div>
         <label class="row">
           <span>Lookups at the same time</span>
           <input type="number" name="maxConcurrent" min="1" max="6" step="1" required />

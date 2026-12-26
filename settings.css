@@ -26,6 +26,9 @@ input[type="number"], input[type="search"], input[type="text"], select, button {
   background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px;
 }
 input[type="number"], select { width: 170px; flex: none; }
+.duration { display: flex; gap: 8px; flex: none; }
+.duration input[type="number"] { width: 80px; }
+.duration select { width: 82px; }
 input[type="checkbox"] { width: 20px; height: 20px; }
 input:user-invalid { border-color: var(--hidden); }
 button { cursor: pointer; }

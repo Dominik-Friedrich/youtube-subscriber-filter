@@ -8,8 +8,10 @@
     minSubscribers: 5000,
     unknownPolicy: "allow", // "allow" | "hide"
     includeShorts: true,
-    cacheHours: 24,
+    cacheHours: 24, // lifetimes are always stored in hours…
+    cacheUnit: "hours", // …and shown in the unit chosen on the settings page
     unknownCacheHours: 1,
+    unknownCacheUnit: "hours",
     maxConcurrent: 3,
     pausedUntil: 0, // epoch ms; filtering is off until then
   });
@@ -17,10 +19,12 @@
   // [min, max] for numeric settings
   YSF.LIMITS = Object.freeze({
     minSubscribers: [0, 1_000_000_000],
-    cacheHours: [1, 720],
-    unknownCacheHours: [0.25, 168],
+    cacheHours: [1, 8760],
+    unknownCacheHours: [0.25, 8760],
     maxConcurrent: [1, 6],
   });
+
+  YSF.UNIT_HOURS = Object.freeze({ hours: 1, days: 24, weeks: 168 });
 
   YSF.SETTINGS_KEY = "settings";
   YSF.CHANNEL_PREFIX = "ch:"; // ch:UC...      -> channel entry
@@ -41,6 +45,9 @@
     }
     s.minSubscribers = Math.round(s.minSubscribers);
     s.maxConcurrent = Math.round(s.maxConcurrent);
+    for (const key of ["cacheUnit", "unknownCacheUnit"]) {
+      if (!Object.hasOwn(YSF.UNIT_HOURS, s[key])) s[key] = "hours";
+    }
     s.enabled = s.enabled !== false;
     s.includeShorts = s.includeShorts !== false;
     s.unknownPolicy = s.unknownPolicy === "hide" ? "hide" : "allow";

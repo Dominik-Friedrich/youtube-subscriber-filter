@@ -6,6 +6,7 @@
   const ORIGINS = { origins: ["https://www.youtube.com/*"] };
   const CHECKBOXES = ["enabled", "includeShorts"];
   const NUMBERS = Object.keys(YSF.LIMITS);
+  const DURATIONS = { cacheHours: "cacheUnit", unknownCacheHours: "unknownCacheUnit" };
   const MAX_ROWS = 300;
 
   let settings = YSF.DEFAULTS;
@@ -15,10 +16,26 @@
 
   // --- Settings -----------------------------------------------------------
 
+  /** The number field's limits depend on the unit; storage is always in hours. */
+  function setDurationLimits(name) {
+    const field = form.elements[name];
+    const unitHours = YSF.UNIT_HOURS[form.elements[DURATIONS[name]].value];
+    const [min, max] = YSF.LIMITS[name];
+    field.min = Math.ceil((min / unitHours) * 100) / 100;
+    field.max = Math.floor(max / unitHours);
+    return unitHours;
+  }
+
   function fillForm() {
     for (const name of CHECKBOXES) form.elements[name].checked = settings[name];
     for (const name of NUMBERS) {
-      if (form.elements[name] !== document.activeElement) form.elements[name].value = settings[name];
+      const field = form.elements[name];
+      let value = settings[name];
+      if (DURATIONS[name]) {
+        form.elements[DURATIONS[name]].value = settings[DURATIONS[name]];
+        value = Math.round((value / setDurationLimits(name)) * 100) / 100;
+      }
+      if (field !== document.activeElement) field.value = value;
     }
     form.elements.unknownPolicy.value = settings.unknownPolicy;
     showStatus();
@@ -50,6 +67,16 @@
 
   form.addEventListener("submit", (event) => event.preventDefault());
   form.addEventListener("change", ({ target }) => {
+    // Number and unit are saved together: 3 hours -> 3 days, not 0.13 days.
+    const duration = Object.keys(DURATIONS).find((n) => [n, DURATIONS[n]].includes(target.name));
+    if (duration) {
+      const unitHours = setDurationLimits(duration);
+      const field = form.elements[duration];
+      if (!field.reportValidity()) return;
+      const unit = DURATIONS[duration];
+      save({ [duration]: field.valueAsNumber * unitHours, [unit]: form.elements[unit].value });
+      return;
+    }
     if (!target.name || !target.reportValidity()) return;
     const value =
       target.type === "checkbox" ? target.checked
