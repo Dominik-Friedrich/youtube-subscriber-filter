@@ -67,7 +67,8 @@ all lookups stop for five minutes.
 ## Privacy
 
 Stored locally: your settings, your whitelist, and for each channel looked up its ID, name, handle, count and
-lookup time. Expired cache entries are deleted when the extension starts. Video IDs are never stored.
+lookup time. Expired cache entries are deleted when the extension starts, and so
+are the oldest ones beyond 5,000 channels. Video IDs are never stored.
 Requests go to `www.youtube.com` only, with `credentials: "omit"`. They carry no cookies or
 login, but YouTube still sees your IP address and browser type, and could recognise the add-on
 from its request pattern or from the marks it leaves on hidden cards.

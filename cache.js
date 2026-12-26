@@ -29,23 +29,32 @@
       return this.storage.set({ [YSF.ALIAS_PREFIX + path]: { id, fetchedAt: this.now() } });
     }
 
-    async #keys(predicate) {
-      const all = await this.storage.get(null);
-      return Object.keys(all).filter(
-        (key) =>
-          (key.startsWith(YSF.CHANNEL_PREFIX) || key.startsWith(YSF.ALIAS_PREFIX)) &&
-          predicate(all[key]),
-      );
+    /** [key, entry] of everything stored under a prefix. */
+    async #list(...prefixes) {
+      const all = Object.entries(await this.storage.get(null));
+      return prefixes.map((prefix) => all.filter(([key]) => key.startsWith(prefix)));
     }
 
     async clear() {
-      await this.storage.remove(await this.#keys(() => true));
+      const lists = await this.#list(YSF.CHANNEL_PREFIX, YSF.ALIAS_PREFIX);
+      await this.storage.remove(lists.flat().map(([key]) => key));
     }
 
+    /** Removes expired entries, then the oldest ones beyond the size limit. */
     async prune() {
       const settings = this.getSettings();
       const now = this.now();
-      await this.storage.remove(await this.#keys((e) => !YSF.isFresh(e, settings, now)));
+      const remove = [];
+      for (const list of await this.#list(YSF.CHANNEL_PREFIX, YSF.ALIAS_PREFIX)) {
+        const fresh = [];
+        for (const item of list) {
+          if (YSF.isFresh(item[1], settings, now)) fresh.push(item);
+          else remove.push(item[0]);
+        }
+        fresh.sort(([, a], [, b]) => b.fetchedAt - a.fetchedAt);
+        remove.push(...fresh.slice(YSF.MAX_CACHED).map(([key]) => key));
+      }
+      if (remove.length) await this.storage.remove(remove);
     }
   };
 

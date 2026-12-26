@@ -269,6 +269,22 @@ test("a cache that can't be written doesn't lose the answer", async (t) => {
   assert.equal((await env.service.lookup({ id: make.id(1) })).count, 40);
 });
 
+test("only the most recent channels stay cached; the whitelist is never trimmed", async () => {
+  const env = setup({});
+  const extra = 3;
+  for (let i = 0; i < YSF.MAX_CACHED + extra; i++) {
+    const fetchedAt = env.time - i; // the higher the number, the older
+    env.store["ch:" + make.id(i)] = { id: make.id(i), count: 1, fetchedAt };
+    env.store["alias:/@c" + i] = { id: make.id(i), fetchedAt };
+    Object.assign(env.store, YSF.allowEntry({ id: make.id(i) }, 1));
+  }
+  await env.cache.prune();
+  const count = (prefix) => Object.keys(env.store).filter((key) => key.startsWith(prefix)).length;
+  assert.deepEqual(["ch:", "alias:", "allow:"].map(count), [YSF.MAX_CACHED, YSF.MAX_CACHED, YSF.MAX_CACHED + extra]);
+  assert.ok(env.store["ch:" + make.id(YSF.MAX_CACHED - 1)]);
+  assert.equal(env.store["ch:" + make.id(YSF.MAX_CACHED)], undefined);
+});
+
 test("requests carry no key and stay on YouTube", () => {
   for (const r of [YSF.requests.channel(make.id(1)), YSF.requests.resolve("/@müller"), YSF.requests.video("jNQXAC9IVRw")]) {
     assert.match(r.path, /^\/(youtubei|oembed)/);
