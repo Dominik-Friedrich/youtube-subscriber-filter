@@ -258,6 +258,13 @@ test("a refresh without a usable answer keeps the old count", async () => {
   }
 });
 
+test("a cache that can't be written doesn't lose the answer", async (t) => {
+  t.mock.method(console, "warn", () => {});
+  const env = setup({ respond: byId("40 subscribers") });
+  env.cache.putChannel = async () => { throw new Error("quota"); };
+  assert.equal((await env.service.lookup({ id: make.id(1) })).count, 40);
+});
+
 test("requests carry no key and stay on YouTube", () => {
   for (const r of [YSF.requests.channel(make.id(1)), YSF.requests.resolve("/@müller"), YSF.requests.video("jNQXAC9IVRw")]) {
     assert.match(r.path, /^\/(youtubei|oembed)/);

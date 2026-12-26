@@ -185,7 +185,7 @@
         const entry = { id, ...YSF.parseChannelResponse(json, id), fetchedAt: this.now() };
         // Someone refreshing a channel shouldn't lose the count they had.
         if (force && entry.error) throw new Error(entry.error);
-        await this.cache.putChannel(entry);
+        await this.#save(this.cache.putChannel(entry));
         return entry;
       });
     }
@@ -210,9 +210,18 @@
         const id = YSF.parseResolveResponse(
           await this.#request(YSF.requests.resolve(ref.path), hint),
         );
-        if (id) await this.cache.putAlias(ref.path, id);
+        if (id) await this.#save(this.cache.putAlias(ref.path, id));
         return id;
       });
+    }
+
+    /** A full or failing disk costs the caching, not the answer. */
+    async #save(write) {
+      try {
+        await write;
+      } catch (error) {
+        console.warn("Subscriber Filter: couldn't save to the cache:", error);
+      }
     }
 
     #shared(key, force, run) {
