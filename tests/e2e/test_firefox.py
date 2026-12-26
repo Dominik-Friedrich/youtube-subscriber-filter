@@ -199,6 +199,56 @@ try:
     check("...without being looked up", sum("browse" in r["path"] for r in yt.log[before:]), 5)
     driver.switch_to.window(next(h for h in driver.window_handles if h != page))
     check("...and keeps the settings", js("return document.forms[0].elements.minSubscribers.value"), "5000")
+
+    # Things going wrong
+    def homepage(script):
+        settings_tab = driver.current_window_handle
+        driver.switch_to.window(page)
+        result = js(script)
+        driver.switch_to.window(settings_tab)
+        return result
+
+    def browses():
+        return sum("browse" in r["path"] for r in yt.log)
+
+    def shown(name):
+        return homepage(f"return getComputedStyle(document.getElementById('{name}')).display") != "none"
+
+    set_field("unknownPolicy", "hide")
+    check("a hidden count can be hidden", wait(lambda: not shown("unknown")))
+    yt.mode = "new-format"
+    homepage("add('odd', video('vid00000031', 7))")
+    time.sleep(1.5)
+    check("...but an unrecognised answer is shown", shown("odd"))
+    yt.mode = "normal"
+    set_field("unknownPolicy", "allow")
+
+    js("window.asked=[]; browser.runtime.onMessage.addListener(m=>{ if(m.type==='ysf:lookup') window.asked.push(m.ref.id) })")
+    js("document.getElementById('pause').click()")
+    time.sleep(0.4)
+    homepage("add('paused', video('vid00000032', 8)); add('failed', video('vid00000033', 6))")
+    js("browser.storage.local.remove(['ch:' + arguments[0], 'allow:' + arguments[1]])", cid(8), cid(6))
+    yt.mode = "broken"
+    js("document.getElementById('pause').click()")
+    time.sleep(4)
+    check("resuming asks once per card", js("return window.asked.filter(i=>i===arguments[0]).length", cid(8)), 1)
+    check("a failed lookup shows the video", shown("paused"))
+    yt.mode = "normal"
+    check("...and is retried about a minute later", wait(lambda: not shown("paused"), 85))
+
+    yt.mode = "rate-limited"
+    yt.counts[9] = yt.counts[10] = "5 subscribers"
+    homepage("add('limited', video('vid00000034', 9))")
+    time.sleep(1)
+    before = browses()
+    with driver.context("chrome"):
+        driver.execute_async_script(
+            "WebExtensionPolicy.getByID(arguments[0]).extension.terminateBackground().then(arguments[1])",
+            "youtube-subscriber-filter@local.addon")
+    yt.mode = "normal"
+    homepage("add('limited2', video('vid00000035', 10))")
+    time.sleep(2)
+    check("the rate-limit pause survives the background script being unloaded", browses() - before, 0)
 finally:
     driver.quit()
 print("FAILED:" if failures else "All passed", failures or "")
