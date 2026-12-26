@@ -31,21 +31,37 @@
     }
   });
 
+  const TAB_TIMEOUT_MS = 15_000; // the tab itself gives up on a request after 10 s
+
+  function askTab(id, request) {
+    let timer;
+    const timeout = new Promise((resolve) => {
+      timer = setTimeout(resolve, TAB_TIMEOUT_MS, "timeout");
+    });
+    const answer = browser.tabs.sendMessage(id, { type: "ysf:fetch", request }, { frameId: 0 });
+    return Promise.race([answer, timeout]).finally(() => clearTimeout(timer));
+  }
+
   async function transport(request, tabId) {
     const others = await browser.tabs.query({ url: "https://www.youtube.com/*" });
     const ids = new Set([tabId, ...others.filter((t) => !t.discarded).map((t) => t.id)]);
     ids.delete(undefined);
+    let timedOut = false;
     for (const id of ids) {
       let response;
       try {
-        response = await browser.tabs.sendMessage(id, { type: "ysf:fetch", request }, { frameId: 0 });
+        response = await askTab(id, request);
       } catch {
         continue; // tab closed or has no content script; try another
+      }
+      if (response === "timeout") {
+        timedOut = true;
+        continue;
       }
       if (response?.error) throw new Error(response.error);
       if (response) return response;
     }
-    throw new Error("no-youtube-tab");
+    throw new Error(timedOut ? "timeout" : "no-youtube-tab");
   }
 
   const validRef = (ref) =>
