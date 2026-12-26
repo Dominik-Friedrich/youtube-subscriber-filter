@@ -10,7 +10,8 @@ does, how to install it and how to release it; this file covers what isn't obvio
 - Filters `https://www.youtube.com/` (path exactly `/`) and nothing else.
 - Default minimum 5,000. Strictly below is hidden; equal or above is shown.
 - **Unknown is never zero.** A missing, hidden or unparsable count is `null` and is shown by
-  default. A failed request always shows the video, even with "hide unknown" on.
+  default. A failed request or an unrecognised response always shows the video, even with "hide
+  unknown" on. Otherwise a change at YouTube could hide the entire homepage.
 - No API key, third-party server, analytics, cookies, `eval` or remote code. Requests use
   `credentials: "omit"`. The only permissions are `storage` and `https://www.youtube.com/*`.
 - Defaults: counts cached 24 h, unknown results 1 h, three lookups at once.

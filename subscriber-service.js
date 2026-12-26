@@ -79,12 +79,22 @@
 
   // --- Response parsing ---------------------------------------------------
 
-  /** Channel response -> { title, handle, count, max }; count is null if not shown. */
+  // What a channel header holds besides the subscriber count.
+  const OTHER_PART_RE = /^(@\S+|(no|[\d.,]+ ?[kmb]?) videos?)$/i;
+
+  /**
+   * Channel response -> { title, handle, count, max }. `count` is null if the
+   * channel doesn't show it. `error` is set if that can't be told: "not-found",
+   * or "unrecognised" when the response isn't what this code expects. The
+   * difference matters: a card is never hidden because of an error.
+   */
   YSF.parseChannelResponse = (json, expectedId) => {
     const result = { title: "", handle: "", count: null, max: null };
     const meta = json?.metadata?.channelMetadataRenderer;
     // Never attribute one channel's count to another.
-    if (meta?.externalId && meta.externalId !== expectedId) return result;
+    if (meta?.externalId && meta.externalId !== expectedId) {
+      return { ...result, error: "unrecognised" };
+    }
 
     const header = json?.header?.pageHeaderRenderer;
     const legacy = json?.header?.c4TabbedHeaderRenderer;
@@ -109,7 +119,16 @@
       const parsed = result.count === null ? YSF.parseSubscriberText(text) : null;
       if (parsed) Object.assign(result, parsed);
     }
-    return result;
+    if (result.count !== null) return result;
+
+    const alerts = Array.isArray(json?.alerts) ? json.alerts : [];
+    if (!json || alerts.some((a) => a?.alertRenderer?.type === "ERROR")) {
+      return { ...result, error: "not-found" };
+    }
+    // "No count" is only believed if everything else in the header makes sense.
+    const shown = texts.filter((text) => typeof text === "string");
+    const understood = shown.length > 0 && shown.every((text) => OTHER_PART_RE.test(text.trim()));
+    return understood ? result : { ...result, error: "unrecognised" };
   };
 
   YSF.parseResolveResponse = (json) => {

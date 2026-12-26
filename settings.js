@@ -144,11 +144,10 @@
     if (found?.error === "no-youtube-tab") {
       return { error: "Open YouTube in a tab, then add the channel again." };
     }
-    // A channel ID YouTube doesn't know gives an answer without a name.
-    if (found?.error === "not-found" || (found && !found.error && !found.title && !found.handle)) {
+    if (found?.error === "not-found") {
       return { error: "YouTube has no channel with that name or ID." };
     }
-    if (!found?.id) return { error: "Couldn't look up that channel. Try again in a minute." };
+    if (!found?.id || !(found.title || found.handle)) return { error: "Couldn't look up that channel. Try again in a minute." };
     const key = YSF.ALLOW_PREFIX + found.id;
     if ((await browser.storage.local.get(key))[key]) return { text: `${nameOf(found)} is already on the whitelist.` };
     await browser.storage.local.set(YSF.allowEntry(found));

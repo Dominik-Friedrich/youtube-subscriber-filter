@@ -51,6 +51,24 @@ test("channel response: header only, matching channel only", () => {
   assert.deepEqual([ok.count, ok.max, ok.handle], [4910, 4919, "@handle001"]);
   assert.equal(YSF.parseChannelResponse(make.channelResponse(id, null), id).count, null);
   assert.equal(YSF.parseChannelResponse(make.channelResponse(id, "5K subscribers"), make.id(2)).count, null);
+  // As answered on youtube.com for channels without a count, and for missing ones
+  const header = (...rows) => ({ header: { pageHeaderRenderer: { content: { pageHeaderViewModel: { metadata: {
+    contentMetadataViewModel: { metadataRows: rows.map((text) => ({ metadataParts: [{ text: { content: text } }] })) },
+  } } } } } });
+  const error = (json) => YSF.parseChannelResponse(json, id).error;
+  assert.equal(error(header("@name", "2 videos")), undefined);
+  assert.equal(error(header("1K videos")), undefined);
+  assert.equal(error(header("No videos")), undefined);
+  assert.equal(error({ header: { c4TabbedHeaderRenderer: {} }, alerts: [{ alertRenderer: { type: "ERROR" } }] }), "not-found");
+  assert.equal(error(null), "not-found");
+  // Changed formats
+  assert.equal(error({ header: { somethingNew: {} } }), "unrecognised");
+  assert.equal(error(header("@name", "4.9K followers", "2 videos")), "unrecognised");
+  assert.equal(error(header()), "unrecognised");
+  const strict = settings({ unknownPolicy: "hide" });
+  assert.equal(YSF.decide([YSF.parseChannelResponse({}, id)], strict), "show");
+  assert.equal(YSF.decide([YSF.parseChannelResponse(header("@name", "2 videos"), id)], strict), "hide");
+
   for (const junk of [null, {}, { header: { pageHeaderRenderer: { content: { pageHeaderViewModel: { metadata: { contentMetadataViewModel: { metadataRows: "x" } } } } } } }]) {
     assert.equal(YSF.parseChannelResponse(junk, id).count, null);
   }

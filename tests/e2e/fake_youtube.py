@@ -45,6 +45,7 @@ if(location.pathname==='/')setTimeout(home,150);
 class FakeYouTube:
     def __init__(self, port, workdir):
         self.log, self.active, self.peak, self.delay = [], 0, 0, 0.05
+        self.mode = "normal"  # or "new-format", "broken", "rate-limited"
         self.counts, self.lock = dict(COUNTS), threading.Lock()
         fake = self
 
@@ -79,6 +80,12 @@ class FakeYouTube:
                             return self.reply(404, {"error": {"code": 404}})
                         return self.reply(200, {"endpoint": {"browseEndpoint": {"browseId": cid(n)}}})
                     n = int(body["browseId"][2:])
+                    if fake.mode == "new-format":
+                        return self.reply(200, {"header": {"somethingNew": {}}})
+                    if fake.mode == "broken":
+                        return self.reply(500, {})
+                    if fake.mode == "rate-limited":
+                        return self.reply(429, {})
                     parts = [{"text": {"content": "9 videos"}}]
                     if fake.counts[n]:
                         parts.insert(0, {"text": {"content": fake.counts[n]}})

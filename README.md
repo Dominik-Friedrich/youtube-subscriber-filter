@@ -57,6 +57,9 @@ fail, apparently because YouTube redirects them to its consent page. The extensi
 endpoint YouTube's own site uses (`/youtubei/v1/browse`), which works without cookies or a key.
 It is undocumented and may change.
 
+**When YouTube's answer isn't recognised**, for example after a format change, the video is shown,
+even if videos with unknown counts are set to be hidden.
+
 **When a lookup fails** (offline, server error), the video is shown and the failure is not
 cached; the channel can be tried again after a minute. If YouTube answers "too many requests",
 all lookups stop for five minutes.
