@@ -1,0 +1,115 @@
+"use strict";
+/* Shared by the background script, the content script, the settings page and the tests. */
+(() => {
+  const YSF = (globalThis.YSF = globalThis.YSF || {});
+
+  YSF.DEFAULTS = Object.freeze({
+    enabled: true,
+    minSubscribers: 5000,
+    unknownPolicy: "allow", // "allow" | "hide"
+    includeShorts: true,
+    cacheHours: 24,
+    unknownCacheHours: 1,
+    maxConcurrent: 3,
+    pausedUntil: 0, // epoch ms; filtering is off until then
+  });
+
+  // [min, max] for numeric settings
+  YSF.LIMITS = Object.freeze({
+    minSubscribers: [0, 1_000_000_000],
+    cacheHours: [1, 720],
+    unknownCacheHours: [0.25, 168],
+    maxConcurrent: [1, 6],
+  });
+
+  YSF.SETTINGS_KEY = "settings";
+  YSF.CHANNEL_PREFIX = "ch:"; // ch:UC...      -> channel entry
+  YSF.ALIAS_PREFIX = "alias:"; // alias:/@name -> { id, fetchedAt }
+
+  YSF.CHANNEL_ID_RE = /^UC[\w-]{22}$/;
+  YSF.VIDEO_ID_RE = /^[\w-]{11}$/;
+
+  YSF.normalizeSettings = (raw) => {
+    const s = { ...YSF.DEFAULTS, ...(raw && typeof raw === "object" ? raw : {}) };
+    for (const [key, [min, max]] of Object.entries(YSF.LIMITS)) {
+      const n = Number(s[key]);
+      s[key] = Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : YSF.DEFAULTS[key];
+    }
+    s.minSubscribers = Math.round(s.minSubscribers);
+    s.maxConcurrent = Math.round(s.maxConcurrent);
+    s.enabled = s.enabled !== false;
+    s.includeShorts = s.includeShorts !== false;
+    s.unknownPolicy = s.unknownPolicy === "hide" ? "hide" : "allow";
+    s.pausedUntil = Number(s.pausedUntil) || 0;
+    return s;
+  };
+
+  YSF.isFiltering = (settings, now = Date.now()) =>
+    settings.enabled && settings.pausedUntil <= now;
+
+  YSF.isFresh = (entry, settings, now = Date.now()) => {
+    if (!entry || !Number.isFinite(entry.fetchedAt)) return false;
+    // An alias has no `count` property and lives as long as a successful result.
+    const hours = entry.count === null ? settings.unknownCacheHours : settings.cacheHours;
+    const age = now - entry.fetchedAt;
+    return age >= 0 && age < hours * 3_600_000;
+  };
+
+  /**
+   * "/@name", "/channel/UC…", "/c/name", "/user/name" (also as absolute YouTube
+   * URLs) -> { id } or { path }. Anything else -> null.
+   */
+  YSF.parseChannelUrl = (href) => {
+    let url;
+    try {
+      url = new URL(href, "https://www.youtube.com");
+    } catch {
+      return null;
+    }
+    if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+    if (!/^(www\.|m\.)?youtube\.com$/.test(url.hostname)) return null;
+    const direct = url.pathname.match(/^\/channel\/(UC[\w-]{22})(?:\/|$)/);
+    if (direct) return { id: direct[1] };
+    const named = url.pathname.match(/^\/(@[^/]+|(?:c|user)\/[^/]+)(?:\/|$)/);
+    if (!named) return null;
+    let name = named[1];
+    try {
+      name = decodeURIComponent(name);
+    } catch {
+      /* keep the raw form */
+    }
+    return { path: "/" + name.toLowerCase() };
+  };
+
+  /**
+   * YouTube shortens counts to three significant digits, rounding down, so
+   * "12.3K" means 12,300–12,399. `max` is the top of that range. Hiding requires
+   * the whole range to be below the threshold, so rounding never hides a
+   * channel that might qualify.
+   */
+  YSF.isBelow = (entry, minimum) => entry.count !== null && (entry.max ?? entry.count) < minimum;
+
+  /**
+   * Decide one card. `entries` has one item per channel (collaborations have
+   * several): a channel entry, or undefined while its lookup is pending.
+   * A card is hidden only if every channel on it fails.
+   * @returns {"show"|"hide"|"pending"}
+   */
+  YSF.decide = (entries, settings) => {
+    if (!entries.length) return "show";
+    let pending = false;
+    for (const entry of entries) {
+      if (entry === undefined) {
+        pending = true;
+      } else if (entry.count === null) {
+        // A failed request says nothing about the channel, so it never hides.
+        if (settings.unknownPolicy === "allow" || entry.error) return "show";
+      } else if (!YSF.isBelow(entry, settings.minSubscribers)) {
+        return "show";
+      }
+    }
+    return pending ? "pending" : "hide";
+  };
+
+  if (typeof module !== "undefined") module.exports = YSF;
+})();

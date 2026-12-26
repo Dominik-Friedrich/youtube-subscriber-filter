@@ -1,0 +1,23 @@
+/* html[data-ysf-active] is present only on the homepage while filtering is on. */
+
+html[data-ysf-active] ytd-rich-item-renderer[data-ysf="hide"] {
+  display: none !important;
+}
+
+/* Being looked up: keeps its place in the grid. content.js ends this state
+   after a short time limit, whatever happens to the lookup. */
+html[data-ysf-active] ytd-rich-item-renderer[data-ysf="pending"] {
+  visibility: hidden !important;
+}
+
+/* YouTube drops the left margin of the first card in each row. Once cards are
+   hidden the others move between rows, so give all of them the same margin. */
+html[data-ysf-active] ytd-rich-grid-renderer > #contents > .ytdRichItemRendererNoFirstColumnMargin,
+html[data-ysf-active] ytd-rich-grid-renderer > #contents > ytd-rich-item-renderer[is-in-first-column] {
+  margin-left: calc(var(--ytd-rich-grid-item-margin, 16px) / 2) !important;
+}
+
+/* A shelf whose cards are all hidden would leave a lone heading behind. */
+html[data-ysf-active] ytd-rich-section-renderer:has(ytd-rich-item-renderer[data-ysf="hide"]):not(:has(ytd-rich-item-renderer:not([data-ysf="hide"]))) {
+  display: none !important;
+}

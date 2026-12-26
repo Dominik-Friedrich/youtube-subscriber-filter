@@ -1,0 +1,152 @@
+"""End-to-end test in real Firefox. See README.md for how to run it."""
+import os, sys, tempfile, time, zipfile
+from pathlib import Path
+from selenium import webdriver
+from selenium.webdriver.firefox.options import Options
+from selenium.webdriver.firefox.service import Service
+from fake_youtube import FakeYouTube, cid
+
+ROOT = Path(__file__).resolve().parents[2]
+UUID = "11111111-2222-4333-8444-555555555555"
+work = tempfile.mkdtemp()
+yt = FakeYouTube(443, work)
+
+xpi = f"{work}/addon.xpi"
+with zipfile.ZipFile(xpi, "w") as z:
+    for f in [*ROOT.glob("*.js"), *ROOT.glob("*.css"), *ROOT.glob("*.html"), ROOT / "manifest.json", *ROOT.glob("icons/*")]:
+        z.write(f, f.relative_to(ROOT))
+
+options = Options()
+options.add_argument("-headless")
+options.accept_insecure_certs = True
+if os.environ.get("FIREFOX"):
+    options.binary_location = os.environ["FIREFOX"]
+options.set_preference("network.dns.forceResolve", "127.0.0.1")
+options.set_preference("network.proxy.type", 0)
+options.set_preference("extensions.webextensions.uuids", '{"youtube-subscriber-filter@local.addon":"%s"}' % UUID)
+driver = webdriver.Firefox(options=options, service=Service(
+    os.environ.get("GECKODRIVER") or None,
+    service_args=["--allow-system-access"],  # to open the add-on's settings page
+))
+js = driver.execute_script
+failures = 0
+
+
+def check(name, actual, expected=True):
+    global failures
+    failures += actual != expected
+    print("ok  " if actual == expected else "FAIL", name, "" if actual == expected else f"\n     got {actual!r}\n     expected {expected!r}")
+
+
+def wait(fn, timeout=8):
+    end = time.time() + timeout
+    while time.time() < end:
+        if fn():
+            return True
+        time.sleep(0.05)
+    return False
+
+
+def hidden():
+    return sorted(js("return [...document.querySelectorAll('ytd-rich-item-renderer')].filter(c=>getComputedStyle(c).display==='none').map(c=>c.id)"))
+
+
+def settle():
+    wait(lambda: js("return document.querySelectorAll('ytd-rich-item-renderer').length>10 && !document.querySelector('[data-ysf=pending]')"))
+
+
+LOW = sorted(["low4990", "low12", "low300", "collabLow", "bare", "domOnly", "shortLow", "shortLow2"])
+HOME, SETTINGS = "https://www.youtube.com/", f"moz-extension://{UUID}/settings.html"
+
+try:
+    print("Firefox", driver.capabilities["browserVersion"])
+    driver.install_addon(xpi, temporary=True)
+    driver.get(HOME)
+    settle()
+    check("hides exactly the channels below 5,000", hidden(), LOW)
+    check("a fully hidden shelf disappears, a mixed one stays", js("return ['shelfLow','shelfMixed'].map(i=>getComputedStyle(document.getElementById(i)).display)"), ["none", "inline"])
+    check("one request per channel, video and handle", sorted(len([1 for r in yt.log if k in r["path"]]) for k in ("browse", "resolve", "oembed")), [2, 3, 6])
+    check("at most three requests at once", yt.peak <= 3)
+    check("requests carry no cookies", {r["cookie"] for r in yt.log}, {None})
+    check("requests are same-origin", {r["origin"] for r in yt.log if "youtubei" in r["path"]}, {"https://www.youtube.com"})
+
+    before = len(yt.log)
+    driver.get(HOME)
+    settle()
+    check("after a reload the result is the same", hidden(), LOW)
+    check("cached channels cause no channel requests", [r for r in yt.log[before:] if "oembed" not in r["path"]], [])
+    check("cached low channels are never drawn", js("return ['low4990','low12','low300','collabLow','domOnly'].filter(i=>painted[i])"), [])
+
+    js("add('later', video('vid00000010', 7))")
+    check("videos loaded while scrolling are filtered", wait(lambda: "later" in hidden()))
+    js("fill(document.getElementById('later'), video('vid00000011', 5))")
+    check("a reused card is judged by its new video", wait(lambda: "later" not in hidden()))
+    js("fill(document.getElementById('later'), video('vid00000010', 7))")
+    check("...and back again", wait(lambda: "later" in hidden()))
+
+    js("go('/@somechannel')")
+    check("nothing is hidden away from the homepage", wait(lambda: hidden() == []))
+    js("add('elsewhere', video('vid00000012', 4))")
+    time.sleep(0.3)
+    check("cards on other pages are ignored", hidden(), [])
+    js("document.getElementById('elsewhere').remove(); go('/')")
+    check("filtering resumes on return", wait(lambda: hidden() == sorted(LOW + ["later"])))
+
+    yt.delay = 4
+    js("add('slow', video('vid00000013', 8))")
+    time.sleep(0.5)
+    state = "return getComputedStyle(document.getElementById('slow')).visibility"
+    check("a card being looked up is held back", js(state), "hidden")
+    check("...but not for long", wait(lambda: js(state) == "visible", 3.5))
+    check("...and is hidden once the answer arrives", wait(lambda: "slow" in hidden()))
+    yt.delay = 0.05
+
+    # Settings page
+    page = driver.current_window_handle
+    with driver.context("chrome"):
+        js("window.gBrowser.selectedTab = window.gBrowser.addTrustedTab(arguments[0])", SETTINGS)
+    wait(lambda: len(driver.window_handles) > 1)
+    driver.switch_to.window(next(h for h in driver.window_handles if h != page))
+    wait(lambda: js("return document.querySelectorAll('#rows tr').length") > 0)
+    check("lists the cached channels", js("return document.querySelectorAll('#rows tr').length"), 8)
+    row = "[...document.querySelectorAll('#rows tr')].find(r=>r.cells[0].textContent===%r)"
+    check("shows count and result", js(f"return [...{row % 'Channel 1'}.cells].slice(1,3).map(c=>c.textContent)"), ["4,990", "Hidden"])
+    check("shows an unknown count as such", js(f"return [...{row % 'Channel 3'}.cells].slice(1,3).map(c=>c.textContent)"), ["Unknown", "Shown"])
+    check("no access warning", js("return document.getElementById('permission').hidden"))
+    driver.set_window_size(900, 1300)
+    driver.save_full_page_screenshot(os.environ.get("SHOT", f"{work}/settings.png"))
+
+    yt.counts[1] = "6K subscribers"
+    js(f"{row % 'Channel 1'}.querySelector('button').click()")
+    check("refreshing a channel updates it", wait(lambda: js(f"return {row % 'Channel 1'}.cells[1].textContent") == "6,000"))
+
+    def set_field(name, value):
+        js("const e=document.forms[0].elements[arguments[0]]; if(e.type==='checkbox')e.checked=arguments[1]; else e.value=arguments[1]; e.dispatchEvent(new Event('change',{bubbles:true}))", name, value)
+        time.sleep(0.4)
+
+    def on_page(expected):
+        driver.switch_to.window(page)
+        ok = wait(lambda: hidden() == sorted(expected), 4)
+        got = hidden()
+        driver.switch_to.window(next(h for h in driver.window_handles if h != page))
+        return ok or got
+
+    set_field("minSubscribers", 100)
+    check("a new threshold applies to open tabs", on_page(["low12", "bare", "domOnly", "shortLow", "shortLow2", "slow"]))
+    set_field("includeShorts", False)
+    check("Shorts can be left alone", on_page(["low12", "bare", "domOnly", "slow"]))
+    js("document.getElementById('pause').click()")
+    check("pausing shows everything", on_page([]))
+    js("document.getElementById('pause').click()")
+    check("resuming filters again", on_page(["low12", "bare", "domOnly", "slow"]))
+    set_field("enabled", False)
+    check("turning filtering off shows everything", on_page([]))
+    js("document.getElementById('defaults').click()")
+    time.sleep(0.4)
+    js("document.getElementById('clear').click()")
+    check("clearing empties the cache", wait(lambda: js("return document.querySelectorAll('#rows tr').length") == 0))
+    check("...and keeps the settings", js("return document.forms[0].elements.minSubscribers.value"), "5000")
+finally:
+    driver.quit()
+print("FAILED:" if failures else "All passed", failures or "")
+sys.exit(bool(failures))

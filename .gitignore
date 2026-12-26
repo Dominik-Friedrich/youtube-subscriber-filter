@@ -1,0 +1,10 @@
+node_modules/
+web-ext-artifacts/
+__pycache__/
+*.zip
+*.xpi
+updates.json
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

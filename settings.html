@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Subscriber Filter settings</title>
+    <link rel="icon" href="icons/icon.svg" />
+    <link rel="stylesheet" href="settings.css" />
+  </head>
+  <body>
+    <main>
+      <h1>Subscriber Filter for YouTube</h1>
+      <p id="status" role="status"></p>
+
+      <div id="permission" class="notice" hidden>
+        <p>Firefox hasn't given this add-on access to www.youtube.com, so it can't filter anything.</p>
+        <button id="grant" type="button">Allow access</button>
+      </div>
+
+      <form id="form">
+        <h2>Filtering</h2>
+        <label class="row check">
+          <span>Filter the homepage</span>
+          <input type="checkbox" name="enabled" />
+        </label>
+        <label class="row">
+          <span>Minimum subscribers<small>Channels with fewer are hidden</small></span>
+          <input type="number" name="minSubscribers" min="0" max="1000000000" step="1" required />
+        </label>
+        <label class="row">
+          <span>When the count is unknown<small>Hidden or missing on YouTube</small></span>
+          <select name="unknownPolicy">
+            <option value="allow">Show the video</option>
+            <option value="hide">Hide the video</option>
+          </select>
+        </label>
+        <label class="row check">
+          <span>Also filter Shorts<small>Needs one extra request per Short</small></span>
+          <input type="checkbox" name="includeShorts" />
+        </label>
+
+        <h2>Lookups</h2>
+        <label class="row">
+          <span>Keep counts for (hours)</span>
+          <input type="number" name="cacheHours" min="1" max="720" step="any" required />
+        </label>
+        <label class="row">
+          <span>Keep unknown results for (hours)</span>
+          <input type="number" name="unknownCacheHours" min="0.25" max="168" step="any" required />
+        </label>
+        <label class="row">
+          <span>Lookups at the same time</span>
+          <input type="number" name="maxConcurrent" min="1" max="6" step="1" required />
+        </label>
+        <p class="actions">
+          <button id="pause" type="button">Pause for 1 hour</button>
+          <button id="defaults" type="button">Restore defaults</button>
+          <span id="saved" role="status"></span>
+        </p>
+      </form>
+
+      <section>
+        <h2>Cached channels <span id="total"></span></h2>
+        <p class="actions">
+          <input id="search" type="search" placeholder="Find a channel" aria-label="Find a channel" />
+          <button id="clear" type="button">Clear cache</button>
+          <span id="message" role="status"></span>
+        </p>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Channel</th>
+                <th scope="col" class="number">Subscribers</th>
+                <th scope="col">Result</th>
+                <th scope="col">Last lookup</th>
+                <th scope="col"><span class="sr-only">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+        <p id="empty" hidden></p>
+      </section>
+    </main>
+    <script src="common.js"></script>
+    <script src="settings.js"></script>
+  </body>
+</html>

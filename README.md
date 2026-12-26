@@ -1,0 +1,99 @@
+# Subscriber Filter for YouTube
+
+In an effort to fight slop with slop, this firefox extension hides videos on the YouTube homepage when their channel
+has fewer subscribers than you choose (5,000 by default). It needs no API key or
+account, and its lookups go only to YouTube. MIT licensed.
+
+This is an independent project, not affiliated with or endorsed by YouTube or Google.
+It relies on an undocumented YouTube endpoint, which can change at any time and which
+YouTube's terms may not permit. Use it at your own discretion.
+
+## Install
+
+Requires Firefox 140 or later.
+
+Download the `.xpi` file from the [latest release](https://github.com/Dominik-Friedrich/youtube-subscriber-filter/releases/latest)
+in Firefox and confirm the installation. Firefox then installs new versions automatically.
+
+**To run it from source:** download this repository and unpack it. Open
+`about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on** and pick
+`manifest.json`. Firefox removes it on restart.
+
+The toolbar button opens the settings.
+
+## What gets hidden
+
+- Only `https://www.youtube.com/`. Search, subscriptions and watch pages are untouched.
+- A video is hidden when its channel is **below** the minimum. Unknown counts are shown
+  (this can be changed).
+- YouTube rounds counts down to three digits: "12.3K" is anything from 12,300 to 12,399.
+  A video is hidden only if the whole range is below the minimum.
+- Collaborations are hidden only if every channel on them is below the minimum.
+- Shorts are filtered too, and can be excluded. Playlists, mixes, ads and posts are left alone.
+- While a channel is being looked up, its card stays blank. Channels
+  already in the cache are decided before the card is drawn.
+
+## How it works
+
+| File                        | Role                                                        |
+|-----------------------------|-------------------------------------------------------------|
+| `content.js`, `content.css` | Watch the homepage, decide and hide cards, perform requests |
+| `card-parser.js`            | Card → video and channel IDs                                |
+| `subscriber-service.js`     | YouTube requests and responses, count parsing, lookup queue |
+| `cache.js`                  | Cache in `browser.storage.local`, keyed by channel ID       |
+| `background.js`             | Connects the queue, the cache and all YouTube tabs          |
+| `common.js`                 | Defaults, validation and the show/hide rule                 |
+| `settings.*`                | Settings page                                               |
+
+**Finding the channel.** Current cards often have no channel link, so the channel ID is read
+from the card component's data. Channel links are the fallback, then YouTube's oEmbed endpoint.
+
+**Finding the count.** Channel HTML pages can't be used: without cookies, requests from the EU
+fail, apparently because YouTube redirects them to its consent page. The extension asks the JSON
+endpoint YouTube's own site uses (`/youtubei/v1/browse`), which works without cookies or a key.
+It is undocumented and may change.
+
+**When a lookup fails** (offline, server error), the video is shown and the failure is not
+cached; the channel can be tried again after a minute. If YouTube answers "too many requests",
+all lookups stop for five minutes.
+
+## Privacy
+
+Stored locally: your settings, and for each channel looked up its ID, name, handle, count and
+lookup time. Expired entries are deleted when the extension starts. Video IDs are never stored.
+Requests go to `www.youtube.com` only, with `credentials: "omit"`. They carry no cookies or
+login, but YouTube still sees your IP address and browser type, and could recognise the add-on
+from its request pattern or from the marks it leaves on hidden cards.
+
+Firefox itself regularly checks this repository's releases on GitHub for new versions. You can
+turn that off for the add-on in `about:addons`.
+
+## Development
+
+    npm test        # unit tests, Node 22+
+    npm run lint    # Mozilla's add-on linter
+    npm run build   # zip in web-ext-artifacts/
+
+The end-to-end test runs real Firefox against a local imitation of YouTube. It needs Python,
+`selenium`, `geckodriver`, `openssl` and permission to use port 443:
+
+    FIREFOX=/path/to/firefox GECKODRIVER=/path/to/geckodriver python3 tests/e2e/test_firefox.py
+
+### Releasing a new version
+
+With all changes committed:
+
+    npm version patch    # 1.0.0 -> 1.0.1; or: minor, major
+
+This runs the tests, updates the version in `package.json` and `manifest.json`, commits, tags and
+pushes. The tag starts `.github/workflows/release.yml`, which has Mozilla sign the add-on and
+publishes it as a GitHub release together with the `updates.json` that Firefox checks.
+
+It needs two repository secrets, `AMO_JWT_ISSUER` and `AMO_JWT_SECRET`, from
+<https://addons.mozilla.org/developers/addon/api/key/>. Mozilla accepts each version number only
+once, so if a release fails after signing, release the next version instead. For a fork, change
+`gecko.id` and `gecko.update_url` in `manifest.json`.
+
+**If everything is shown again after a YouTube update:** open the settings page. Channels listed
+as "Unknown" point to `parseChannelResponse` in `subscriber-service.js`. No channels listed at
+all points to `parseCardData` in `card-parser.js`.

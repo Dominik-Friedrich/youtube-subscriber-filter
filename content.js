@@ -1,0 +1,192 @@
+"use strict";
+/* Finds homepage cards, decides each one, and performs requests for the background script. */
+(() => {
+  const { YSF } = globalThis;
+  const HOLD_MS = 2500; // longest time a card stays invisible while being looked up
+  const root = document.documentElement;
+
+  let settings = null; // null until storage has been read
+  const entries = new Map(); // storage key -> entry; makes cached decisions synchronous
+  const videoResults = new Map(); // videoId -> entry; memory only
+  const cards = new WeakMap(); // card element -> { signature, parsed, since, answers }
+  let resumeTimer = 0;
+
+  // --- Requests on behalf of the background script ------------------------
+
+  const ALLOWED = /^\/(youtubei\/v1\/(browse|navigation\/resolve_url)|oembed)\?/;
+
+  async function doFetch({ path, body }) {
+    if (!ALLOWED.test(path)) return { error: "blocked request" };
+    // content.fetch is the page's own fetch, making this a same-origin request.
+    const pageFetch = typeof content !== "undefined" && content.fetch ? content.fetch.bind(content) : fetch;
+    const options = { credentials: "omit", signal: AbortSignal.timeout(10_000) };
+    if (body) {
+      options.method = "POST";
+      options.headers = { "Content-Type": "application/json" };
+      options.body = body;
+    }
+    try {
+      const response = await pageFetch("https://www.youtube.com" + path, options);
+      return { status: response.status, text: await response.text() };
+    } catch (error) {
+      return { error: "network: " + (error?.message || error) };
+    }
+  }
+
+  browser.runtime.onMessage.addListener((message) =>
+    message?.type === "ysf:fetch" ? doFetch(message.request) : undefined,
+  );
+
+  // --- Deciding -----------------------------------------------------------
+
+  const isHome = () => location.pathname === "/";
+  const isActive = () => settings !== null && isHome() && YSF.isFiltering(settings);
+
+  const refKey = (ref) => ref.id || ref.path || ref.videoId;
+
+  function fresh(key) {
+    const entry = entries.get(key);
+    return YSF.isFresh(entry, settings) ? entry : undefined;
+  }
+
+  function known(ref) {
+    if (ref.videoId) return videoResults.get(ref.videoId);
+    const id = ref.id || fresh(YSF.ALIAS_PREFIX + ref.path)?.id;
+    return id && fresh(YSF.CHANNEL_PREFIX + id);
+  }
+
+  function setState(card, value) {
+    if (value === "show") card.removeAttribute("data-ysf");
+    else if (card.getAttribute("data-ysf") !== value) card.setAttribute("data-ysf", value);
+  }
+
+  function apply(card, state) {
+    const { parsed } = state;
+    if (!parsed || (parsed.kind === "short" && !settings.includeShorts)) {
+      setState(card, "show");
+      return [];
+    }
+    // Each answer is remembered per card, so an entry expiring in an open tab
+    // doesn't change what is already on screen.
+    const missing = [];
+    const results = parsed.refs.map((ref) => {
+      const entry = known(ref) || state.answers.get(refKey(ref));
+      if (entry) state.answers.set(refKey(ref), entry);
+      else missing.push(ref);
+      return entry;
+    });
+    const decision = YSF.decide(results, settings);
+    const waitedLong = Date.now() - state.since >= HOLD_MS;
+    setState(card, decision === "pending" && waitedLong ? "show" : decision);
+    return decision === "pending" ? missing : [];
+  }
+
+  function process(card) {
+    const parsed = YSF.parseCard(card);
+    const signature = parsed ? parsed.kind + parsed.videoId + parsed.refs.map(refKey) : "";
+    let state = cards.get(card);
+    // YouTube reuses elements for other videos, so compare content, not elements.
+    if (state && state.signature === signature) return;
+    state = { signature, parsed, since: Date.now(), answers: new Map() };
+    cards.set(card, state);
+    start(card, state);
+  }
+
+  function start(card, state) {
+    const missing = apply(card, state);
+    if (!missing.length) return;
+    const update = () => {
+      // Also runs away from the homepage: a card must never be left invisible.
+      if (cards.get(card) === state) apply(card, state);
+    };
+    setTimeout(update, HOLD_MS + 10);
+    for (const ref of missing) {
+      browser.runtime
+        .sendMessage({ type: "ysf:lookup", ref })
+        .catch((error) => ({ count: null, error: String(error) }))
+        .then((entry) => {
+          entry ||= { count: null, error: "no answer" };
+          state.answers.set(refKey(ref), entry);
+          if (ref.videoId && !entry.error) videoResults.set(ref.videoId, entry);
+          update();
+        });
+    }
+  }
+
+  // --- Watching the page --------------------------------------------------
+
+  function syncActive() {
+    const active = isActive();
+    if (active === root.hasAttribute("data-ysf-active")) return;
+    root.toggleAttribute("data-ysf-active", active);
+    if (active) document.querySelectorAll(YSF.CARD_SELECTOR).forEach(process);
+  }
+
+  /** Settings changed: decide every known card again. */
+  function reapplyAll() {
+    clearTimeout(resumeTimer);
+    const wait = settings.pausedUntil - Date.now();
+    if (settings.enabled && wait > 0) resumeTimer = setTimeout(syncActive, Math.min(wait + 50, 2 ** 31 - 1));
+    syncActive();
+    if (!isActive()) return;
+    for (const card of document.querySelectorAll(YSF.CARD_SELECTOR)) {
+      const state = cards.get(card);
+      if (state) start(card, state);
+      else process(card);
+    }
+  }
+
+  // Mutation callbacks run before the next paint, so cached channels are hidden
+  // without ever being drawn.
+  const observer = new MutationObserver((mutations) => {
+    syncActive();
+    if (!root.hasAttribute("data-ysf-active")) return;
+    const touched = new Set();
+    for (const { target, addedNodes } of mutations) {
+      const owner = target.closest?.(YSF.CARD_SELECTOR);
+      if (owner) {
+        touched.add(owner);
+        continue;
+      }
+      for (const node of addedNodes) {
+        if (node.nodeType !== Node.ELEMENT_NODE) continue;
+        if (node.matches(YSF.CARD_SELECTOR)) touched.add(node);
+        else node.querySelectorAll(YSF.CARD_SELECTOR).forEach((card) => touched.add(card));
+      }
+    }
+    for (const card of touched) if (card.isConnected) process(card);
+  });
+  observer.observe(root, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ["href"],
+  });
+
+  // Single-page navigation; the observer above also notices path changes.
+  for (const name of ["yt-navigate-start", "yt-navigate-finish", "yt-page-data-updated"]) {
+    document.addEventListener(name, syncActive);
+  }
+  window.addEventListener("popstate", syncActive);
+  window.addEventListener("pageshow", syncActive);
+
+  browser.storage.onChanged.addListener((changes, area) => {
+    if (area !== "local" || settings === null) return;
+    for (const [key, { newValue }] of Object.entries(changes)) {
+      if (key === YSF.SETTINGS_KEY) continue;
+      if (newValue) entries.set(key, newValue);
+      else entries.delete(key);
+    }
+    if (changes[YSF.SETTINGS_KEY]) {
+      settings = YSF.normalizeSettings(changes[YSF.SETTINGS_KEY].newValue);
+      reapplyAll();
+    }
+  });
+
+  browser.storage.local.get(null).then((stored) => {
+    settings = YSF.normalizeSettings(stored[YSF.SETTINGS_KEY]);
+    delete stored[YSF.SETTINGS_KEY];
+    for (const [key, entry] of Object.entries(stored)) entries.set(key, entry);
+    reapplyAll();
+  });
+})();

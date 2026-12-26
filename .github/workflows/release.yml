@@ -1,0 +1,38 @@
+name: Release
+
+# Runs when a version tag is pushed; `npm version patch` does that.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write # to create the release
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check that the tag matches the manifest
+        run: test "$GITHUB_REF_NAME" = "v$(node -p 'require("./manifest.json").version')"
+      - run: npm test
+      - run: npm run lint
+      - name: Sign with Mozilla
+        env:
+          WEB_EXT_API_KEY: ${{ secrets.AMO_JWT_ISSUER }}
+          WEB_EXT_API_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+        run: npm run sign
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          xpi="youtube-subscriber-filter-${GITHUB_REF_NAME#v}.xpi"
+          mv web-ext-artifacts/*.xpi "$xpi"
+          node scripts/make-updates.js "$xpi" \
+            "https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/$xpi" \
+            updates.json
+          gh release create "$GITHUB_REF_NAME" "$xpi" updates.json --verify-tag --generate-notes
