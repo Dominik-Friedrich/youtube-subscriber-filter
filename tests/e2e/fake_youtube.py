@@ -11,7 +11,7 @@ def cid(n):
 # channel number -> text on the channel page (None: count not shown)
 COUNTS = {1: "4.99K subscribers", 2: "5K subscribers", 3: None, 4: "12 subscribers",
           5: "2.6M subscribers", 6: "300 subscribers", 7: "900 subscribers", 8: "50 subscribers"}
-VIDEO_OWNER = {"bareLow0001": "/@low", "shortLow001": "/@low", "shortHigh01": "/@high"}
+VIDEO_OWNER = {"bareLow0001": "/@low", "bareLow0002": "/@low", "shortLow001": "/@low", "shortHigh01": "/@high"}
 HANDLES = {"/@low": 4, "/@high": 5}
 
 PAGE = r"""<!doctype html><meta charset=utf-8><title>Fake</title>

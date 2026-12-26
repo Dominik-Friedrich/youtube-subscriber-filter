@@ -92,6 +92,15 @@ try:
     js("document.getElementById('elsewhere').remove(); go('/')")
     check("filtering resumes on return", wait(lambda: hidden() == sorted(LOW + ["later"])))
 
+    before = len(yt.log)
+    js("""document.body.insertAdjacentHTML('beforeend', '<ytd-browse page-subtype=channels id=visited></ytd-browse>');
+          add('leftover', lock('bareLow0002'), null, document.getElementById('visited'))""")
+    time.sleep(0.5)
+    check("cards left over from another page are not looked up", (len(yt.log) - before, "leftover" in hidden()), (0, False))
+    js("document.getElementById('visited').setAttribute('page-subtype', 'home')")
+    check("...but are once their page is the homepage", wait(lambda: "leftover" in hidden()))
+    js("document.getElementById('visited').remove()")
+
     yt.delay = 4
     js("add('slow', video('vid00000013', 8))")
     time.sleep(0.5)

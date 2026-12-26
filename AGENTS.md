@@ -68,6 +68,8 @@ Observed on the live site. None of it is documented, so check again before relyi
 - **Shorts** carry no channel at all. `/oembed` gives the channel handle for a video ID;
   `navigation/resolve_url` turns a handle, `/c/` or `/user/` path into a channel ID.
 - **Collaborations** have an avatar stack listing several channels. Hide only if all are below.
+- **Visited pages stay in the document**, hidden, after navigating back to the homepage. Only cards
+  inside `ytd-browse[page-subtype="home"]` count.
 - **Elements are reused** for other videos, so state is tied to the card's content, not the element.
 - **Grid margins:** the first card in each row has no left margin. Hiding cards moves others
   between rows, so `content.css` evens the margins out. Without that rule the columns go jagged.

@@ -62,6 +62,17 @@
     return id !== undefined && entries.has(YSF.ALLOW_PREFIX + id);
   }
 
+  /**
+   * YouTube keeps pages you visited in the document, so while the address is the
+   * homepage's there can also be cards of a channel page, for example.
+   */
+  function isHomeCard(card) {
+    const page = card.closest("ytd-browse");
+    return !page || page.getAttribute("page-subtype") === "home";
+  }
+
+  const homeCards = () => [...document.querySelectorAll(YSF.CARD_SELECTOR)].filter(isHomeCard);
+
   function setState(card, value) {
     if (value === "show") card.removeAttribute("data-ysf");
     else if (card.getAttribute("data-ysf") !== value) card.setAttribute("data-ysf", value);
@@ -157,7 +168,7 @@
     const active = isActive();
     if (active === root.hasAttribute("data-ysf-active")) return;
     root.toggleAttribute("data-ysf-active", active);
-    if (active) document.querySelectorAll(YSF.CARD_SELECTOR).forEach(process);
+    if (active) homeCards().forEach(process);
   }
 
   /** Settings or whitelist changed: decide every known card again. */
@@ -168,7 +179,7 @@
     const active = isActive();
     root.toggleAttribute("data-ysf-active", active);
     if (!active) return;
-    for (const card of document.querySelectorAll(YSF.CARD_SELECTOR)) {
+    for (const card of homeCards()) {
       if (!process(card)) start(card, cards.get(card));
     }
   }
@@ -178,7 +189,7 @@
     for (const [videoId, entry] of videoResults) {
       if (updated.has(entry.id)) videoResults.set(videoId, updated.get(entry.id));
     }
-    for (const card of document.querySelectorAll(YSF.CARD_SELECTOR)) {
+    for (const card of homeCards()) {
       const state = cards.get(card);
       if (!state?.parsed) continue;
       let affected = state.parsed.refs.some((ref) => updated.has(ref.id));
@@ -197,7 +208,12 @@
     syncActive();
     if (!root.hasAttribute("data-ysf-active")) return;
     const touched = new Set();
-    for (const { target, addedNodes } of mutations) {
+    for (const { target, addedNodes, attributeName } of mutations) {
+      if (attributeName === "page-subtype") {
+        // The page became the homepage after its cards were added.
+        target.querySelectorAll(YSF.CARD_SELECTOR).forEach((card) => touched.add(card));
+        continue;
+      }
       const owner = target.closest?.(YSF.CARD_SELECTOR);
       if (owner) {
         touched.add(owner);
@@ -209,13 +225,13 @@
         else node.querySelectorAll(YSF.CARD_SELECTOR).forEach((card) => touched.add(card));
       }
     }
-    for (const card of touched) if (card.isConnected) process(card);
+    for (const card of touched) if (card.isConnected && isHomeCard(card)) process(card);
   });
   observer.observe(root, {
     childList: true,
     subtree: true,
     attributes: true,
-    attributeFilter: ["href"],
+    attributeFilter: ["href", "page-subtype"],
   });
 
   // Single-page navigation; the observer above also notices path changes.
