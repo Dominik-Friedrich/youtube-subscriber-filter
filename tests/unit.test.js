@@ -194,6 +194,18 @@ test("cache lifetimes: 24 h for counts, 1 h for unknown", async () => {
   }
 });
 
+test("errors are kept for an hour at most, whatever the settings", async () => {
+  const env = setup({ respond: () => json({ header: { somethingNew: {} } }), over: { unknownCacheHours: 720 } });
+  const ref = { id: make.id(1) };
+  await env.service.lookup(ref);
+  env.time += 3.6e6 - 1;
+  assert.equal((await env.service.lookup(ref)).error, "unrecognised");
+  assert.equal(env.calls.length, 1);
+  env.time += 1;
+  await env.service.lookup(ref);
+  assert.equal(env.calls.length, 2);
+});
+
 test("handles resolve to the same entry as the channel ID; videos resolve through oEmbed", async () => {
   const id = make.id(5);
   const env = setup({

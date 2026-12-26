@@ -62,10 +62,13 @@
   YSF.isFiltering = (settings, now = Date.now()) =>
     settings.enabled && settings.pausedUntil <= now;
 
+  const ERROR_HOURS = 1; // at most, so a temporary problem can't linger
+
   YSF.isFresh = (entry, settings, now = Date.now()) => {
     if (!entry || !Number.isFinite(entry.fetchedAt)) return false;
     // An alias has no `count` property and lives as long as a successful result.
-    const hours = entry.count === null ? settings.unknownCacheHours : settings.cacheHours;
+    let hours = entry.count === null ? settings.unknownCacheHours : settings.cacheHours;
+    if (entry.error) hours = Math.min(hours, ERROR_HOURS);
     const age = now - entry.fetchedAt;
     return age >= 0 && age < hours * 3_600_000;
   };
