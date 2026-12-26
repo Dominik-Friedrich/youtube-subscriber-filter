@@ -248,6 +248,16 @@ test("refresh bypasses the cache; clear and prune leave settings and whitelist a
   assert.deepEqual(Object.keys(env.store), ["settings", "allow:" + id]);
 });
 
+test("a refresh without a usable answer keeps the old count", async () => {
+  const id = make.id(1);
+  for (const bad of [{ status: 404, text: "" }, json({ header: {} })]) {
+    const env = setup({ respond: (r, n) => (n === 1 ? byId("90K subscribers")(r) : bad) });
+    await env.service.lookup({ id });
+    await assert.rejects(env.service.channel(id, { force: true }));
+    assert.equal(env.store["ch:" + id].count, 90000);
+  }
+});
+
 test("requests carry no key and stay on YouTube", () => {
   for (const r of [YSF.requests.channel(make.id(1)), YSF.requests.resolve("/@müller"), YSF.requests.video("jNQXAC9IVRw")]) {
     assert.match(r.path, /^\/(youtubei|oembed)/);

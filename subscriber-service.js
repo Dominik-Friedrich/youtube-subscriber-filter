@@ -183,6 +183,8 @@
       return this.#shared("ch:" + id, force, async () => {
         const json = await this.#request(YSF.requests.channel(id), hint);
         const entry = { id, ...YSF.parseChannelResponse(json, id), fetchedAt: this.now() };
+        // Someone refreshing a channel shouldn't lose the count they had.
+        if (force && entry.error) throw new Error(entry.error);
         await this.cache.putChannel(entry);
         return entry;
       });
