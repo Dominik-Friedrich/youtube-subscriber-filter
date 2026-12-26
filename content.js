@@ -8,7 +8,7 @@
   let settings = null; // null until storage has been read
   const entries = new Map(); // storage key -> entry; makes cached decisions synchronous
   const videoResults = new Map(); // videoId -> entry; memory only
-  const cards = new WeakMap(); // card element -> { signature, parsed, since, answers }
+  const cards = new WeakMap(); // card element -> { signature, parsed, since, answers, asked }
   let resumeTimer = 0;
 
   // --- Requests on behalf of the background script ------------------------
@@ -87,19 +87,21 @@
     return decision === "pending" ? missing : [];
   }
 
+  /** @returns whether the card was new and is being handled */
   function process(card) {
     const parsed = YSF.parseCard(card);
     const signature = parsed ? parsed.kind + parsed.videoId + parsed.refs.map(refKey) : "";
     let state = cards.get(card);
     // YouTube reuses elements for other videos, so compare content, not elements.
-    if (state && state.signature === signature) return;
-    state = { signature, parsed, since: Date.now(), answers: new Map() };
+    if (state && state.signature === signature) return false;
+    state = { signature, parsed, since: Date.now(), answers: new Map(), asked: new Set() };
     cards.set(card, state);
     start(card, state);
+    return true;
   }
 
   function start(card, state) {
-    const missing = apply(card, state);
+    const missing = apply(card, state).filter((ref) => !state.asked.has(refKey(ref)));
     if (!missing.length) return;
     const update = () => {
       // Also runs away from the homepage: a card must never be left invisible.
@@ -107,11 +109,13 @@
     };
     setTimeout(update, HOLD_MS + 10);
     for (const ref of missing) {
+      state.asked.add(refKey(ref));
       browser.runtime
         .sendMessage({ type: "ysf:lookup", ref })
         .catch((error) => ({ count: null, error: String(error) }))
         .then((entry) => {
           entry ||= { count: null, error: "no answer" };
+          state.asked.delete(refKey(ref));
           state.answers.set(refKey(ref), entry);
           if (ref.videoId && !entry.error) videoResults.set(ref.videoId, entry);
           update();
@@ -133,12 +137,11 @@
     clearTimeout(resumeTimer);
     const wait = settings.pausedUntil - Date.now();
     if (settings.enabled && wait > 0) resumeTimer = setTimeout(syncActive, Math.min(wait + 50, 2 ** 31 - 1));
-    syncActive();
-    if (!isActive()) return;
+    const active = isActive();
+    root.toggleAttribute("data-ysf-active", active);
+    if (!active) return;
     for (const card of document.querySelectorAll(YSF.CARD_SELECTOR)) {
-      const state = cards.get(card);
-      if (state) start(card, state);
-      else process(card);
+      if (!process(card)) start(card, cards.get(card));
     }
   }
 
