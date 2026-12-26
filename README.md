@@ -78,6 +78,8 @@ turn that off for the add-on in `about:addons`.
 
 ## Development
 
+    npm ci --ignore-scripts    # once: installs Mozilla's web-ext for lint and build
+
     npm test        # unit tests, Node 22+
     npm run lint    # Mozilla's add-on linter
     npm run build   # zip in web-ext-artifacts/

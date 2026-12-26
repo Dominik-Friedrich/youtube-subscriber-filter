@@ -74,6 +74,7 @@ Observed on the live site. None of it is documented, so check again before relyi
 
 ## Checks
 
+    npm ci --ignore-scripts    # once, for lint and build
     npm test        # after every change
     npm run lint    # must stay at 0 errors, 0 warnings
 
@@ -90,6 +91,13 @@ Observed on the live site. None of it is documented, so check again before relyi
 
 - `lint`, `build` and `sign` in `package.json` each have an `--ignore-files` list. **Add every new
   development-only file or folder to all three**, or it ships inside the add-on.
+- `web-ext` and everything it depends on are fixed by `package-lock.json`, because the release job
+  holds the Mozilla credentials and can write to the repository. In workflows use
+  `npm ci --ignore-scripts`, never `npx` or `npm install`, and keep `persist-credentials: false`.
+  To update it: `npm install --save-dev --save-exact --ignore-scripts web-ext@<version>`, then
+  lint, build and commit both package files. `npm audit` reports denial-of-service problems in
+  its HTML and pattern parsers; it only processes this repository's files, so they don't matter
+  here.
 - Pushing a `v*` tag publishes to users: `release.yml` has Mozilla sign the add-on, then creates
   the GitHub release. Never tag or run `npm version` unless asked to release.
 - The tag must equal the version in `manifest.json`; `npm version` keeps it in step with

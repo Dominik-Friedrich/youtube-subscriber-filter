@@ -14,9 +14,12 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version: 22
+      - run: npm ci --ignore-scripts # exactly the versions in package-lock.json
       - name: Check that the tag matches the manifest
         run: test "$GITHUB_REF_NAME" = "v$(node -p 'require("./manifest.json").version')"
       - run: npm test
