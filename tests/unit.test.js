@@ -84,6 +84,25 @@ test("decisions", () => {
   assert.equal(YSF.decide([{ count: null, error: "offline" }], strict), "show");
 });
 
+test("whitelisted channels are always shown", () => {
+  const strict = settings({ unknownPolicy: "hide" });
+  assert.equal(YSF.decide([{ allowed: true }], strict), "show");
+  assert.equal(YSF.decide([undefined, { count: 5 }, { allowed: true }], strict), "show");
+});
+
+test("channels typed by hand", () => {
+  const id = make.id(7);
+  const ok = [
+    [` ${id} `, { id }], ["@Fireship", { path: "/@fireship" }],
+    ["youtube.com/@Fireship", { path: "/@fireship" }], ["https://m.youtube.com/c/Name/videos", { path: "/c/name" }],
+    [`https://www.youtube.com/channel/${id}?x=1`, { id }],
+  ];
+  for (const [text, expected] of ok) assert.deepEqual(YSF.parseChannelInput(text), expected, text);
+  for (const bad of ["", "Fireship", "@", "@a b", "https://example.com/@x", "youtube.com/watch?v=jNQXAC9IVRw"]) {
+    assert.equal(YSF.parseChannelInput(bad), null, bad);
+  }
+});
+
 test("card data", () => {
   const a = make.id(1), b = make.id(2), v = "jNQXAC9IVRw";
   assert.deepEqual(YSF.parseCardData(make.videoCard(v, a)).refs, [{ id: a }]);
@@ -191,17 +210,21 @@ test("HTTP 429 stops all requests for a while", async () => {
   assert.equal(env.calls.length, 1);
 });
 
-test("refresh bypasses the cache; clear and prune leave settings alone", async () => {
+test("refresh bypasses the cache; clear and prune leave settings and whitelist alone", async () => {
   const env = setup({ respond: (r, n) => byId(n === 1 ? "4K subscribers" : "6K subscribers")(r) });
   const id = make.id(1);
   env.store.settings = { enabled: true };
+  Object.assign(env.store, YSF.allowEntry({ id, title: "Kept" }, 1)); // very old, never expires
   await env.service.lookup({ id });
   assert.equal((await env.service.channel(id, { force: true })).count, 6000);
   await env.cache.prune();
-  assert.equal(Object.keys(env.store).length, 2);
+  assert.equal(Object.keys(env.store).length, 3);
   env.time += 25 * 3.6e6;
   await env.cache.prune();
-  assert.deepEqual(Object.keys(env.store), ["settings"]);
+  assert.deepEqual(Object.keys(env.store), ["settings", "allow:" + id]);
+  await env.service.lookup({ id });
+  await env.cache.clear();
+  assert.deepEqual(Object.keys(env.store), ["settings", "allow:" + id]);
 });
 
 test("requests carry no key and stay on YouTube", () => {

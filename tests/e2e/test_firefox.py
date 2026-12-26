@@ -117,7 +117,7 @@ try:
     driver.save_full_page_screenshot(os.environ.get("SHOT", f"{work}/settings.png"))
 
     yt.counts[1] = "6K subscribers"
-    js(f"{row % 'Channel 1'}.querySelector('button').click()")
+    js(f"[...{row % 'Channel 1'}.querySelectorAll('button')].find(b=>b.textContent==='Refresh').click()")
     check("refreshing a channel updates it", wait(lambda: js(f"return {row % 'Channel 1'}.cells[1].textContent") == "6,000"))
 
     def set_field(name, value):
@@ -141,10 +141,43 @@ try:
     check("resuming filters again", on_page(["low12", "bare", "domOnly", "slow"]))
     set_field("enabled", False)
     check("turning filtering off shows everything", on_page([]))
+    set_field("enabled", True)
+
+    # Whitelist. Threshold is still 100 and Shorts are off.
+    names = "return [...document.querySelectorAll('#allow-list a')].map(a=>a.textContent)"
+
+    def add(text):
+        js("document.getElementById('allow-input').value=arguments[0]; document.getElementById('allow-form').requestSubmit()", text)
+        wait(lambda: not js("return document.getElementById('allow-add').disabled"))
+        return js("return document.getElementById('allow-message').textContent")
+
+    set_field("minSubscribers", 5000)
+    check("before whitelisting", on_page(["low12", "low300", "collabLow", "bare", "domOnly", "later", "slow"]))
+    js(f"[...{row % 'Channel 6'}.querySelectorAll('button')].find(b=>b.textContent==='Whitelist').click()")
+    check("a cached channel can be whitelisted", wait(lambda: js(names) == ["Channel 6"]))
+    check("...its result says so", js(f"return {row % 'Channel 6'}.cells[2].textContent"), "Whitelisted")
+    check("...and its videos and collaborations appear", on_page(["low12", "bare", "domOnly", "later", "slow"]))
+    check("a handle can be added by hand", add("@Low"), "Added Channel 4.")
+    check("...covering cards known by ID, handle or video", on_page(["later", "slow"]))
+    check("adding it again changes nothing", add(f"https://www.youtube.com/channel/{cid(4)}"), "Channel 4 is already on the whitelist.")
+    check("an unknown handle is refused", add("@nobody"), "YouTube has no channel with that name or ID.")
+    check("other text is refused", add("Some name"), "Enter an @handle, a channel link or a channel ID.")
+    driver.save_full_page_screenshot(os.environ.get("SHOT2", f"{work}/whitelist.png"))
+    js("document.querySelector('#allow-list button').click()")
+    check("removing filters it again", wait(lambda: js(names) == ["Channel 6"]) and on_page(["low12", "bare", "domOnly", "later", "slow"]))
+
     js("document.getElementById('defaults').click()")
     time.sleep(0.4)
     js("document.getElementById('clear').click()")
     check("clearing empties the cache", wait(lambda: js("return document.querySelectorAll('#rows tr').length") == 0))
+    check("...and keeps the whitelist", js(names), ["Channel 6"])
+    before = len(yt.log)
+    driver.switch_to.window(page)
+    driver.get(HOME)
+    settle()
+    check("a whitelisted channel is shown after a reload", "low300" not in hidden())
+    check("...without being looked up", sum("browse" in r["path"] for r in yt.log[before:]), 5)
+    driver.switch_to.window(next(h for h in driver.window_handles if h != page))
     check("...and keeps the settings", js("return document.forms[0].elements.minSubscribers.value"), "5000")
 finally:
     driver.quit()

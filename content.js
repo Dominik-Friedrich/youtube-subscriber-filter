@@ -55,6 +55,11 @@
     return id && fresh(YSF.CHANNEL_PREFIX + id);
   }
 
+  function isAllowed(ref, answer) {
+    const id = ref.id || answer?.id || entries.get(YSF.ALIAS_PREFIX + ref.path)?.id;
+    return id !== undefined && entries.has(YSF.ALLOW_PREFIX + id);
+  }
+
   function setState(card, value) {
     if (value === "show") card.removeAttribute("data-ysf");
     else if (card.getAttribute("data-ysf") !== value) card.setAttribute("data-ysf", value);
@@ -71,6 +76,7 @@
     const missing = [];
     const results = parsed.refs.map((ref) => {
       const entry = known(ref) || state.answers.get(refKey(ref));
+      if (isAllowed(ref, entry)) return { allowed: true }; // no lookup needed
       if (entry) state.answers.set(refKey(ref), entry);
       else missing.push(ref);
       return entry;
@@ -122,7 +128,7 @@
     if (active) document.querySelectorAll(YSF.CARD_SELECTOR).forEach(process);
   }
 
-  /** Settings changed: decide every known card again. */
+  /** Settings or whitelist changed: decide every known card again. */
   function reapplyAll() {
     clearTimeout(resumeTimer);
     const wait = settings.pausedUntil - Date.now();
@@ -179,6 +185,8 @@
     }
     if (changes[YSF.SETTINGS_KEY]) {
       settings = YSF.normalizeSettings(changes[YSF.SETTINGS_KEY].newValue);
+    }
+    if (Object.keys(changes).some((k) => k === YSF.SETTINGS_KEY || k.startsWith(YSF.ALLOW_PREFIX))) {
       reapplyAll();
     }
   });

@@ -33,8 +33,10 @@ content.js ──"ysf:lookup"──▶ background.js ─▶ SubscriberService (q
   in the MutationObserver callback, before the card is painted. Don't make that path async.
 - Files are classic scripts that attach to `globalThis.YSF`, so the background script, content
   script, settings page and Node tests can all load them. Load order is set in `manifest.json`.
-- Storage keys: `settings`, `ch:<channel ID>`, `alias:<lowercase path>`. Existing users have
-  data in this format; keep it readable or migrate it.
+- Storage keys: `settings`, `ch:<channel ID>`, `alias:<lowercase path>`, `allow:<channel ID>`.
+  Existing users have data in this format; keep it readable or migrate it.
+- `allow:` entries are the whitelist. They are permanent user data: expiry, clearing the cache
+  and restoring defaults must never remove them. Whitelisted channels are shown without a lookup.
 
 ## What was learned about YouTube (December 2026)
 

@@ -29,6 +29,10 @@ The toolbar button opens the settings.
 - YouTube rounds counts down to three digits: "12.3K" is anything from 12,300 to 12,399.
   A video is hidden only if the whole range is below the minimum.
 - Collaborations are hidden only if every channel on them is below the minimum.
+- Whitelisted channels are always shown, and so are collaborations with them. Add them in the
+  settings by @handle, link or channel ID, or with one click in the list of cached channels.
+  The whitelist stays until you remove a channel or uninstall the add-on: clearing the cache
+  and restoring the defaults don't affect it.
 - Shorts are filtered too, and can be excluded. Playlists, mixes, ads and posts are left alone.
 - While a channel is being looked up, its card stays blank. Channels
   already in the cache are decided before the card is drawn.
@@ -59,8 +63,8 @@ all lookups stop for five minutes.
 
 ## Privacy
 
-Stored locally: your settings, and for each channel looked up its ID, name, handle, count and
-lookup time. Expired entries are deleted when the extension starts. Video IDs are never stored.
+Stored locally: your settings, your whitelist, and for each channel looked up its ID, name, handle, count and
+lookup time. Expired cache entries are deleted when the extension starts. Video IDs are never stored.
 Requests go to `www.youtube.com` only, with `credentials: "omit"`. They carry no cookies or
 login, but YouTube still sees your IP address and browser type, and could recognise the add-on
 from its request pattern or from the marks it leaves on hidden cards.

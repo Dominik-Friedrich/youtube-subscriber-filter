@@ -60,7 +60,26 @@
       </form>
 
       <section>
-        <h2>Cached channels <span id="total"></span></h2>
+        <h2>Whitelist <span id="allow-total" class="total"></span></h2>
+        <p class="hint">Videos from these channels are always shown, whatever their subscriber count.</p>
+        <form id="allow-form" class="actions">
+          <input
+            id="allow-input"
+            type="text"
+            placeholder="@handle, channel link or ID"
+            aria-label="Channel to whitelist"
+            autocomplete="off"
+            spellcheck="false"
+            required
+          />
+          <button id="allow-add" type="submit">Add</button>
+          <span id="allow-message" role="status"></span>
+        </form>
+        <ul id="allow-list"></ul>
+      </section>
+
+      <section>
+        <h2>Cached channels <span id="total" class="total"></span></h2>
         <p class="actions">
           <input id="search" type="search" placeholder="Find a channel" aria-label="Find a channel" />
           <button id="clear" type="button">Clear cache</button>

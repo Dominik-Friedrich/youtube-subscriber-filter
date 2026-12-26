@@ -26,6 +26,10 @@
   YSF.CHANNEL_PREFIX = "ch:"; // ch:UC...      -> channel entry
   YSF.ALIAS_PREFIX = "alias:"; // alias:/@name -> { id, fetchedAt }
 
+  // allow:UC… -> { id, title, handle, addedAt }. The whitelist is the user's own
+  // data: it never expires and is not part of the cache.
+  YSF.ALLOW_PREFIX = "allow:";
+
   YSF.CHANNEL_ID_RE = /^UC[\w-]{22}$/;
   YSF.VIDEO_ID_RE = /^[\w-]{11}$/;
 
@@ -81,6 +85,21 @@
     return { path: "/" + name.toLowerCase() };
   };
 
+  /** What someone types to name a channel: a link, an @handle or a channel ID. */
+  YSF.parseChannelInput = (text) => {
+    const input = String(text).trim();
+    if (YSF.CHANNEL_ID_RE.test(input)) return { id: input };
+    if (/^@[^\s/]+$/.test(input)) return YSF.parseChannelUrl("/" + input);
+    if (/^(https?:\/\/)?((www|m)\.)?youtube\.com\//i.test(input)) {
+      return YSF.parseChannelUrl(/^https?:/i.test(input) ? input : "https://" + input);
+    }
+    return null;
+  };
+
+  YSF.allowEntry = ({ id, title = "", handle = "" }, now = Date.now()) => ({
+    [YSF.ALLOW_PREFIX + id]: { id, title, handle, addedAt: now },
+  });
+
   /**
    * YouTube shortens counts to three significant digits, rounding down, so
    * "12.3K" means 12,300–12,399. `max` is the top of that range. Hiding requires
@@ -91,7 +110,8 @@
 
   /**
    * Decide one card. `entries` has one item per channel (collaborations have
-   * several): a channel entry, or undefined while its lookup is pending.
+   * several): a channel entry, { allowed: true } for a whitelisted channel, or
+   * undefined while its lookup is pending.
    * A card is hidden only if every channel on it fails.
    * @returns {"show"|"hide"|"pending"}
    */
@@ -101,6 +121,8 @@
     for (const entry of entries) {
       if (entry === undefined) {
         pending = true;
+      } else if (entry.allowed) {
+        return "show";
       } else if (entry.count === null) {
         // A failed request says nothing about the channel, so it never hides.
         if (settings.unknownPolicy === "allow" || entry.error) return "show";

@@ -207,7 +207,8 @@
           return value;
         } catch (error) {
           if (this.failures.size > 2000) this.failures.clear();
-          this.failures.set(key, this.now());
+          // Opening a YouTube tab fixes this one, so allow an immediate retry.
+          if (error.message !== "no-youtube-tab") this.failures.set(key, this.now());
           throw error;
         } finally {
           this.inFlight.delete(key);

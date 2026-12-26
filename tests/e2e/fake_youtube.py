@@ -74,7 +74,9 @@ class FakeYouTube:
                 body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
                 with fake.tracked(self):
                     if "resolve_url" in self.path:
-                        n = HANDLES[urlparse(body["url"]).path]
+                        n = HANDLES.get(urlparse(body["url"]).path)
+                        if n is None:
+                            return self.reply(404, {"error": {"code": 404}})
                         return self.reply(200, {"endpoint": {"browseEndpoint": {"browseId": cid(n)}}})
                     n = int(body["browseId"][2:])
                     parts = [{"text": {"content": "9 videos"}}]
