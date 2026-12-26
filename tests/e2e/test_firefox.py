@@ -131,6 +131,10 @@ try:
         driver.switch_to.window(next(h for h in driver.window_handles if h != page))
         return ok or got
 
+    driver.switch_to.window(page)
+    check("...and the open homepage", wait(lambda: "low4990" not in hidden()))
+    driver.switch_to.window(next(h for h in driver.window_handles if h != page))
+
     stored = "return browser.storage.local.get('settings').then(s => [s.settings.cacheHours, s.settings.cacheUnit])"
     field = "const f=document.forms[0].elements; return [f.cacheHours.value, f.cacheUnit.value, f.cacheHours.max]"
     set_field("cacheHours", 3)

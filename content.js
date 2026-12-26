@@ -142,6 +142,24 @@
     }
   }
 
+  /** New counts arrived, from a refresh or another tab: update the cards they belong to. */
+  function applyFresh(updated) {
+    for (const [videoId, entry] of videoResults) {
+      if (updated.has(entry.id)) videoResults.set(videoId, updated.get(entry.id));
+    }
+    for (const card of document.querySelectorAll(YSF.CARD_SELECTOR)) {
+      const state = cards.get(card);
+      if (!state?.parsed) continue;
+      let affected = state.parsed.refs.some((ref) => updated.has(ref.id));
+      for (const [key, answer] of state.answers) {
+        if (!updated.has(answer.id)) continue;
+        state.answers.set(key, updated.get(answer.id));
+        affected = true;
+      }
+      if (affected) apply(card, state);
+    }
+  }
+
   // Mutation callbacks run before the next paint, so cached channels are hidden
   // without ever being drawn.
   const observer = new MutationObserver((mutations) => {
@@ -178,8 +196,10 @@
 
   browser.storage.onChanged.addListener((changes, area) => {
     if (area !== "local" || settings === null) return;
+    const updated = new Map();
     for (const [key, { newValue }] of Object.entries(changes)) {
       if (key === YSF.SETTINGS_KEY) continue;
+      if (newValue && key.startsWith(YSF.CHANNEL_PREFIX)) updated.set(newValue.id, newValue);
       if (newValue) entries.set(key, newValue);
       else entries.delete(key);
     }
@@ -188,6 +208,8 @@
     }
     if (Object.keys(changes).some((k) => k === YSF.SETTINGS_KEY || k.startsWith(YSF.ALLOW_PREFIX))) {
       reapplyAll();
+    } else if (updated.size && isActive()) {
+      applyFresh(updated);
     }
   });
 
