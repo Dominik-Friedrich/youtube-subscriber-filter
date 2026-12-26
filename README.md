@@ -10,7 +10,7 @@ YouTube's terms may not permit. Use it at your own discretion.
 
 ## Install
 
-Requires Firefox 140 or later.
+Requires Firefox 142 or later.
 
 Download the `.xpi` file from the [latest release](https://github.com/Dominik-Friedrich/youtube-subscriber-filter/releases/latest)
 in Firefox and confirm the installation. Firefox then installs new versions automatically.
