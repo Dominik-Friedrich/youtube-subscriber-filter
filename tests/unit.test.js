@@ -227,8 +227,11 @@ test("one retry on failure; failures are not cached as results", async () => {
 
 test("HTTP 429 stops all requests for a while", async () => {
   const env = setup({ respond: () => ({ status: 429, text: "" }), over: { maxConcurrent: 1 } });
+  let reported = 0;
+  env.service.onRateLimit = (until) => (reported = until);
   await Promise.all([1, 2, 3, 4].map((n) => env.service.lookup({ id: make.id(n) })));
   assert.equal(env.calls.length, 1);
+  assert.equal(reported, env.time + 5 * 60_000);
 });
 
 test("refresh bypasses the cache; clear and prune leave settings and whitelist alone", async () => {

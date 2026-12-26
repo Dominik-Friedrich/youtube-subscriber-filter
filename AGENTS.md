@@ -38,6 +38,9 @@ content.js ──"ysf:lookup"──▶ background.js ─▶ SubscriberService (q
   Existing users have data in this format; keep it readable or migrate it.
 - `allow:` entries are the whitelist. They are permanent user data: expiry, clearing the cache
   and restoring defaults must never remove them. Whitelisted channels are shown without a lookup.
+- Firefox unloads the background script after about 30 idle seconds, and its variables with it.
+  Anything that must outlast that belongs in `storage.session` (until Firefox closes) or
+  `storage.local`. The rate-limit pause is in `storage.session` as `blockedUntil`.
 - Cache lifetimes are always stored in hours; `cacheUnit` and `unknownCacheUnit` only control how
   the settings page displays them.
 

@@ -152,16 +152,17 @@
    * @param transport (request, hint) => Promise<{ status, text }>; rejects on network failure
    * @param cache     see cache.js
    * @param getSettings () => settings
+   * @param onRateLimit (until) => void; called when YouTube asks to slow down
    */
   YSF.SubscriberService = class {
-    constructor({ transport, cache, getSettings, retryDelayMs = 1500, now = Date.now }) {
-      Object.assign(this, { transport, cache, getSettings, retryDelayMs, now });
+    constructor({ transport, cache, getSettings, onRateLimit = () => {}, retryDelayMs = 1500, now = Date.now }) {
+      Object.assign(this, { transport, cache, getSettings, onRateLimit, retryDelayMs, now });
       this.active = 0;
       this.waiting = [];
       this.inFlight = new Map(); // key -> Promise
       this.failures = new Map(); // key -> epoch ms
       this.videoOwners = new Map(); // videoId -> ref; memory only, never stored
-      this.blockedUntil = 0;
+      this.blockedUntil = 0; // epoch ms; no requests until then
     }
 
     /** ref: { id } | { path } | { videoId } -> channel entry. Never rejects. */
@@ -266,6 +267,7 @@
             if (status === 200) return JSON.parse(text);
             if (status === 429) {
               this.blockedUntil = this.now() + RATE_LIMIT_PAUSE_MS;
+              this.onRateLimit(this.blockedUntil);
               throw new Error("rate limited");
             }
             // Gone, private or malformed: a real answer, just not a useful one.

@@ -10,12 +10,16 @@
   const getSettings = () => settings;
 
   const cache = new YSF.ChannelCache({ storage: browser.storage.local, getSettings });
-  const service = new YSF.SubscriberService({ transport, cache, getSettings });
+  // Firefox unloads this script when idle, so the pause has to be stored.
+  const session = browser.storage.session;
+  const onRateLimit = (blockedUntil) => void session.set({ blockedUntil }).catch(console.warn);
+  const service = new YSF.SubscriberService({ transport, cache, getSettings, onRateLimit });
 
-  const ready = browser.storage.local.get(YSF.SETTINGS_KEY).then(async (stored) => {
-    settings = YSF.normalizeSettings(stored[YSF.SETTINGS_KEY]);
+  const ready = (async () => {
+    settings = YSF.normalizeSettings((await browser.storage.local.get(YSF.SETTINGS_KEY))[YSF.SETTINGS_KEY]);
+    service.blockedUntil = (await session.get("blockedUntil")).blockedUntil || 0;
     await cache.prune();
-  });
+  })();
   browser.storage.onChanged.addListener((changes, area) => {
     if (area === "local" && changes[YSF.SETTINGS_KEY]) {
       settings = YSF.normalizeSettings(changes[YSF.SETTINGS_KEY].newValue);
