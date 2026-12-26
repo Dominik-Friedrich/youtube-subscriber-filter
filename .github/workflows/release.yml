@@ -6,10 +6,16 @@ on:
     tags: ["v*"]
 
 permissions:
-  contents: write # to create the release
+  contents: read
 
 jobs:
+  check:
+    uses: ./.github/workflows/check.yml
+
   release:
+    needs: check
+    permissions:
+      contents: write # to create the release
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -22,8 +28,6 @@ jobs:
       - run: npm ci --ignore-scripts # exactly the versions in package-lock.json
       - name: Check that the tag matches the manifest
         run: test "$GITHUB_REF_NAME" = "v$(node -p 'require("./manifest.json").version')"
-      - run: npm test
-      - run: npm run lint
       - name: Sign with Mozilla
         env:
           WEB_EXT_API_KEY: ${{ secrets.AMO_JWT_ISSUER }}

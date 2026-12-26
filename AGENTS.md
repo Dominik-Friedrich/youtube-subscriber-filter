@@ -81,9 +81,9 @@ Observed on the live site. None of it is documented, so check again before relyi
     npm run lint    # must stay at 0 errors, 0 warnings
 
 - Run `tests/e2e/test_firefox.py` after changing `content.js`, `content.css`, `card-parser.js`,
-  `background.js`, the settings page or the manifest. The command is in `README.md`. It is not
-  part of CI, and it uses `tests/e2e/fake_youtube.py`, so passing doesn't prove that the add-on
-  works on today's YouTube.
+  `background.js`, the settings page or the manifest. The command is in `README.md`. GitHub
+  runs it on every push, and a release is only signed if it passes. It uses
+  `tests/e2e/fake_youtube.py`, so passing doesn't prove that the add-on works on today's YouTube.
 - When YouTube's data changes, look at real responses first, then update the parser together
   with `tests/builders.js` and the page in `fake_youtube.py`.
 - **Not verified during development:** the add-on running on a real, filled homepage. Signed-out

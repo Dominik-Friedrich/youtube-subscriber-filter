@@ -84,8 +84,10 @@ turn that off for the add-on in `about:addons`.
     npm run lint    # Mozilla's add-on linter
     npm run build   # zip in web-ext-artifacts/
 
+All of this also runs on GitHub for every push and pull request.
+
 The end-to-end test runs real Firefox against a local imitation of YouTube. It needs Python,
-`selenium`, `geckodriver`, `openssl` and permission to use port 443:
+`selenium` (`pip install -r tests/e2e/requirements.txt`), `geckodriver`, `openssl` and permission to use port 443:
 
     FIREFOX=/path/to/firefox GECKODRIVER=/path/to/geckodriver python3 tests/e2e/test_firefox.py
 
@@ -96,8 +98,8 @@ With all changes committed:
     npm version patch    # 1.0.0 -> 1.0.1; or: minor, major
 
 This runs the tests, updates the version in `package.json` and `manifest.json`, commits, tags and
-pushes. The tag starts `.github/workflows/release.yml`, which has Mozilla sign the add-on and
-publishes it as a GitHub release together with the `updates.json` that Firefox checks.
+pushes. The tag starts `.github/workflows/release.yml`, which runs all checks, has Mozilla sign
+the add-on and publishes it as a GitHub release together with the `updates.json` that Firefox checks.
 
 It needs two repository secrets, `AMO_JWT_ISSUER` and `AMO_JWT_SECRET`, from
 <https://addons.mozilla.org/developers/addon/api/key/>. Mozilla accepts each version number only

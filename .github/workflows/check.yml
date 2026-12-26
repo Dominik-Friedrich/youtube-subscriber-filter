@@ -2,7 +2,9 @@ name: Check
 
 on:
   push:
+    branches: ["**"] # for tags, release.yml calls this workflow
   pull_request:
+  workflow_call:
 
 permissions:
   contents: read
@@ -20,3 +22,21 @@ jobs:
       - run: npm ci --ignore-scripts # exactly the versions in package-lock.json
       - run: npm test
       - run: npm run lint
+
+  firefox:
+    runs-on: ubuntu-latest # comes with Firefox and geckodriver
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install selenium
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet -r tests/e2e/requirements.txt
+      - name: Allow the imitation YouTube to use port 443
+        run: sudo sysctl -w net.ipv4.ip_unprivileged_port_start=443
+      - name: Run the end-to-end test
+        run: |
+          export FIREFOX="$(command -v firefox)" GECKODRIVER="$(command -v geckodriver)"
+          "$RUNNER_TEMP/venv/bin/python" tests/e2e/test_firefox.py
