@@ -164,11 +164,18 @@
 
   // --- Watching the page --------------------------------------------------
 
+  /** Decides every card again, also unchanged ones: the settings may not be. */
+  function refreshAll() {
+    for (const card of homeCards()) {
+      if (!process(card)) start(card, cards.get(card));
+    }
+  }
+
   function syncActive() {
     const active = isActive();
     if (active === root.hasAttribute("data-ysf-active")) return;
     root.toggleAttribute("data-ysf-active", active);
-    if (active) homeCards().forEach(process);
+    if (active) refreshAll();
   }
 
   /** Settings or whitelist changed: decide every known card again. */
@@ -178,10 +185,7 @@
     if (settings.enabled && wait > 0) resumeTimer = setTimeout(syncActive, Math.min(wait + 50, 2 ** 31 - 1));
     const active = isActive();
     root.toggleAttribute("data-ysf-active", active);
-    if (!active) return;
-    for (const card of homeCards()) {
-      if (!process(card)) start(card, cards.get(card));
-    }
+    if (active) refreshAll();
   }
 
   /** New counts arrived, from a refresh or another tab: update the cards they belong to. */
