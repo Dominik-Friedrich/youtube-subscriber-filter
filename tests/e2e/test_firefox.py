@@ -233,7 +233,7 @@ try:
     high = [f"vid0000010{i}" for i in range(5)]
     on_watch(f"""go('/watch?v=aaaaaaaaaaa');
         fetched = 99;
-        watch([['vid00000100',5],['vid00000004',4],['collabTile1',null],['{high[1]}',5],['bareLow0003'],['{high[2]}',2],['{high[3]}',5]]);
+        watch([['vid00000100',5],['vid00000004',4],['collabTile1',null],['{high[1]}',5],['bareLow0003'],['{high[2]}',2],['{high[3]}',5]], ['vid00000004',4]);
         side('sideHigh', sideVideo('vid00000100',5)); side('sideLow', sideVideo('vid00000004',4)); side('sideUnknown', sideVideo('vid00000003',3));
         side('sideMixed', collab('vid00000007',4,5).content.lockupViewModel); side('collabLowSide', collab('collabTile1',4,11).content.lockupViewModel);
         side('sideShort', lock('shortLow002',{{decoratedAvatarViewModel:tap(cid(4))}},'SHORT').content.lockupViewModel);
@@ -242,25 +242,35 @@ try:
     wait(lambda: js("return !document.querySelector(arguments[0] + '[data-ysf=pending]')", side))
     before = len(yt.log)
     time.sleep(1.5)
-    js("endVideo(); document.querySelector('.html5-video-player').classList.add('ytp-fullscreen-grid-active')")
-    time.sleep(0.5)
+    js("endVideo()")
+    check("autoplay of a hidden video is cancelled, once", wait(lambda: js("return window.cancelled") == 1) and not time.sleep(0.5) and js("return window.cancelled"), 1)
     check("after the video, the next allowed suggestions move up", tiles(), ["vid00000100", high[1], high[2]])
     check("...and only the one missing from the page's data is looked up", [r["path"][:7] for r in yt.log[before:]], ["/oembed"])
 
     js(f"watch([['vid00000004',4],['PLtile00001',4,true],['bareLow0001',null]], ['{high[1]}',5])")
     time.sleep(1.3)
-    js("endVideo(); document.querySelector('.html5-video-player').classList.add('ytp-fullscreen-grid-active')")
+    js("endVideo(); setTimeout(tick, 200)")
+    time.sleep(0.6)
+    check("autoplay of an allowed video goes on", js("return window.cancelled"), 0)
+    js("document.querySelector('.html5-video-player').classList.add('ytp-fullscreen-grid-active')")
     check("playlists and collaborations with unknown members are shown", tiles(), ["PLtile00001", "bareLow0001"])
 
-    js("watch([['vid00000004',4],['bareLow0002']])")
+    js("watch([['vid00000004',4],['bareLow0002']], ['vid00000004',4])")
     time.sleep(1.3)
-    js("endVideo(); document.querySelector('.html5-video-player').classList.add('ytp-fullscreen-grid-active')")
+    js("go('/watch?v=aaaaaaaaaaa&list=PL1'); endVideo(); setTimeout(tick, 200)")
+    time.sleep(0.6)
+    check("autoplay in a playlist goes on", js("return window.cancelled"), 0)
+    js("document.querySelector('.html5-video-player').classList.add('ytp-fullscreen-grid-active')")
     check("a grid with nothing left disappears", js("return getComputedStyle(document.querySelector('.ytp-fullscreen-grid')).display"), "none")
     js("go('/watch?v=bbbbbbbbbbb')")
 
     to_settings()
+    set_field("stopAutoplay", False)
     set_field("filterEndScreen", False)
-    on_watch("endVideo(); document.querySelector('.html5-video-player').classList.add('ytp-fullscreen-grid-active')")
+    on_watch("endVideo(); setTimeout(tick, 200)")
+    time.sleep(0.6)
+    check("autoplay can be left alone", js("return window.cancelled"), 0)
+    js("document.querySelector('.html5-video-player').classList.add('ytp-fullscreen-grid-active')")
     check("suggestions after a video can be left alone", tiles(), ["vid00000004", "bareLow0002"])
     js("side('sideLow', sideVideo('vid00000004',4))")
     check("...while the sidebar is still filtered", wait(lambda: shown_ids(side) == []))
@@ -275,10 +285,10 @@ try:
     check("the homepage can be left alone", on_page([]))
     js("document.getElementById('defaults').click()")
     time.sleep(0.4)
-    check("defaults filter everywhere", js("return ['filterHome','filterSidebar','filterEndScreen'].map(n=>document.forms[0].elements[n].checked)"), [True] * 3)
+    check("defaults filter everywhere", js("return ['filterHome','filterSidebar','filterEndScreen','stopAutoplay'].map(n=>document.forms[0].elements[n].checked)"), [True] * 4)
 
     before = len(yt.log)
-    on_watch("go('/watch?v=ccccccccccc'); watch([]); fetched=0; window.loader=setInterval(moreWhenVisible, 100)")
+    on_watch("go('/watch?v=ccccccccccc'); watch([], ['vid00000004',4]); fetched=0; window.loader=setInterval(moreWhenVisible, 100)")
     time.sleep(4)
     loaded = js("return document.querySelectorAll(arguments[0]).length", side)
     asked = len(yt.log) - before

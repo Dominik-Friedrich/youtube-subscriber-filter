@@ -35,10 +35,11 @@ module.exports = {
   sidebarShort: (videoId, id) =>
     lockup(videoId, { decoratedAvatarViewModel: tap(id) }, { contentType: "LOCKUP_CONTENT_TYPE_SHORT" }).content.lockupViewModel,
   // [videoId, ...channel IDs]; null stands for a channel named without its ID
-  watchData: (suggestions) => ({ playerOverlays: { playerOverlayRenderer: {
+  watchData: (suggestions, [nextId, ...nextOwners]) => ({ playerOverlays: { playerOverlayRenderer: {
     endScreen: { watchNextEndScreenRenderer: { results: suggestions.map(([videoId, ...owners]) => ({
       endScreenVideoRenderer: { videoId, shortBylineText: byline(owners) },
     })) } },
+    autoplay: { playerOverlayAutoplayRenderer: { videoId: nextId, byline: byline(nextOwners) } },
   } } }),
   shortCard: (videoId) => ({
     content: { shortsLockupViewModel: { onTap: { innertubeCommand: { reelWatchEndpoint: { videoId } } } } },

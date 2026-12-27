@@ -167,6 +167,8 @@
     for (const item of list(overlay?.endScreen?.watchNextEndScreenRenderer?.results)) {
       add(item?.endScreenVideoRenderer, item?.endScreenVideoRenderer?.shortBylineText);
     }
+    const next = overlay?.autoplay?.playerOverlayAutoplayRenderer;
+    add(next, next?.byline);
     return owners;
   };
 

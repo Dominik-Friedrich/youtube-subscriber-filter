@@ -140,10 +140,10 @@ test("Shorts in the sidebar name their channel", () => {
 
 test("watch page data: channels of suggested videos", () => {
   const a = make.id(1), b = make.id(2);
-  const [v1, v2, v3, v4] = ["1", "2", "3", "4"].map((n) => n.repeat(11));
-  const data = make.watchData([[v1, a], [v2, null], [v3, a, null], [v4, a, b], ["bad id", a]]);
+  const [v1, v2, v3, v4, next] = ["1", "2", "3", "4", "5"].map((n) => n.repeat(11));
+  const data = make.watchData([[v1, a], [v2, null], [v3, a, null], [v4, a, b], ["bad id", a]], [next, b]);
   // Half-known collaborations are marked: one small channel mustn't hide a big one.
-  assert.deepEqual([...YSF.parseWatchData(data)], [[v1, [a]], [v2, null], [v3, null], [v4, [a, b]]]);
+  assert.deepEqual([...YSF.parseWatchData(data)], [[v1, [a]], [v2, null], [v3, null], [v4, [a, b]], [next, [b]]]);
   for (const odd of [null, {}, { playerOverlays: 5 }]) assert.equal(YSF.parseWatchData(odd).size, 0);
 });
 
@@ -169,7 +169,7 @@ test("settings are validated", () => {
   assert.equal(settings({ cacheUnit: "days" }).cacheUnit, "days");
   assert.equal(settings({ minSubscribers: 1 }).filterSidebar, true); // saved before places existed
   assert.deepEqual([undefined, 5, 90.4, 9999].map((n) => settings(n && { sidebarLookups: n }).sidebarLookups), [60, 20, 90, 500]);
-  assert.equal(settings({ filterEndScreen: false }).filterEndScreen, false);
+  assert.equal(settings({ stopAutoplay: false }).stopAutoplay, false);
   assert.equal(settings({ cacheUnit: "toString" }).cacheUnit, "hours");
 });
 

@@ -62,6 +62,12 @@
       path: "/watch",
       selector: ".ytp-fullscreen-grid .ytp-modern-videowall-still",
     },
+    {
+      name: "autoplay",
+      setting: "stopAutoplay",
+      path: "/watch",
+      selector: ".ytp-autonav-endscreen-countdown-overlay a.ytp-autonav-endscreen-link-container",
+    },
   ];
   const SIDEBAR = {
     name: "sidebar",
@@ -154,7 +160,9 @@
     if (!missing.length || !withinBudget(card, state, missing.length)) return;
     const update = () => {
       // Also runs on other pages: a card must never be left invisible.
-      if (cards.get(card) === state) apply(card, state);
+      if (cards.get(card) !== state) return;
+      apply(card, state);
+      if (state.place.name === "autoplay") stopAutoplay();
     };
     setTimeout(update, HOLD_MS + 10);
     for (const ref of missing) {
@@ -250,9 +258,9 @@
   // --- The player ---------------------------------------------------------
 
   /*
-   * The suggestions shown after a video are already in the page while the video
-   * plays. They are read a moment after they change, when the page's data has caught
-   * up, so that finding their channels rarely needs a request.
+   * The suggestions shown after a video and autoplay's next video are already in
+   * the page while the video plays. They are read a moment after they change, when
+   * the page's data has caught up, so that finding their channels rarely needs a request.
    */
   let playerTimer = 0;
 
@@ -267,7 +275,56 @@
     const links = parts.flatMap((place) => cardsOf(place).map((link) => [link, place]));
     if (!links.length) return;
     const owners = YSF.watchPageOwners(document);
-    for (const [link, place] of links) refresh(link, place, YSF.parsePlayerLink(link, owners));
+    for (const [link, place] of links) {
+      refresh(link, place, YSF.parsePlayerLink(link, owners));
+      if (place.name === "autoplay") watchCountdown(link.closest(COUNTDOWN));
+    }
+    stopAutoplay();
+  }
+
+  const COUNTDOWN = ".ytp-autonav-endscreen-countdown-overlay";
+  const CANCEL = ".ytp-autonav-endscreen-upnext-cancel-button";
+  const watched = new WeakSet();
+  let cancelled = false; // whether the countdown now showing has been cancelled
+
+  // Runs when the countdown appears and each time its number changes.
+  const countdownObserver = new MutationObserver(stopAutoplay);
+
+  function watchCountdown(countdown) {
+    if (watched.has(countdown)) return;
+    watched.add(countdown);
+    countdownObserver.observe(countdown, {
+      attributes: true,
+      attributeFilter: ["style", "class"],
+      childList: true,
+      characterData: true,
+      subtree: true,
+    });
+  }
+
+  /** Cancels the countdown if the video it leads to is one that gets hidden. */
+  function stopAutoplay() {
+    const place = PLAYER_PARTS.find(({ name }) => name === "autoplay");
+    // In a playlist the next video was chosen by whoever made or opened the list.
+    if (!isActive(place) || new URLSearchParams(location.search).has("list")) return;
+    for (const link of cardsOf(place)) {
+      const countdown = link.closest(COUNTDOWN);
+      if (!countdown.getClientRects().length) {
+        cancelled = false;
+        continue;
+      }
+      if (cancelled || link.getAttribute("data-ysf") !== "hide") continue;
+      // The link may already lead elsewhere than when it was judged.
+      const videoId = YSF.parsePlayerLink(link, new Map())?.videoId;
+      if (videoId !== cards.get(link)?.parsed?.videoId) {
+        readPlayerSoon();
+        continue;
+      }
+      const button = countdown.querySelector(CANCEL);
+      // Once per countdown: the click itself can change it and lead back here.
+      cancelled = button !== null;
+      button?.click();
+    }
   }
 
   // --- Watching the page --------------------------------------------------
@@ -299,6 +356,7 @@
     if (settings.enabled && wait > 0) resumeTimer = setTimeout(syncActive, Math.min(wait + 50, 2 ** 31 - 1));
     markActive();
     refreshAll();
+    readPlayer(); // now, or a countdown could still be judged by the old settings
   }
 
   /** New counts arrived, from a refresh or another tab: update the cards they belong to. */

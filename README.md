@@ -25,6 +25,8 @@ The toolbar button opens the settings.
 
 - Videos on the homepage, in the recommendations next to a video, and among the suggestions
   the player shows when a video ends. Search, subscriptions and channel pages are untouched.
+- Autoplay is cancelled when the next video is one that would be hidden. In playlists and mixes
+  it isn't. The player's Next button can still lead to such a video.
 - Each of these places can be switched off in the settings.
 - A video is hidden when its channel is **below** the minimum, which can be up to 1,000,000. Unknown
   counts are shown (this can be changed).

@@ -44,16 +44,20 @@ var fetched=0,sideId=0,byline=n=>({runs:[{text:'x',navigationEndpoint:n?{browseE
 function side(id,d){const c=document.createElement('yt-lockup-view-model');c.id=id;c.rawProps={data:()=>d};c.innerHTML='<a href="/watch?v='+d.contentId+'">'+id+'</a>';document.querySelector('#side').append(c)}
 var sideVideo=(v,n)=>video(v,n).content.lockupViewModel;
 function moreWhenVisible(){const m=document.querySelector('#more');if(!m||fetched>=8)return;if(m.getBoundingClientRect().top<innerHeight){fetched++;for(let i=0;i<20;i++){const n=100+sideId++;side('auto'+n,sideVideo('auto'+String(n).padStart(7,'0'),n))}}}
-function watch(tiles){document.querySelector('ytd-watch-flexy')?.remove();
+function watch(tiles,next){document.querySelector('ytd-watch-flexy')?.remove();
  document.body.insertAdjacentHTML('beforeend',`<ytd-watch-flexy style="display:block"><style>
  yt-lockup-view-model{display:block;height:60px}.ytp-fullscreen-grid,.ytp-modern-videowall-still{display:none}
  .ytp-fullscreen-grid-active .ytp-fullscreen-grid{display:block}.ytp-fullscreen-grid-active .ytp-modern-videowall-still:nth-child(-n+3){display:flex}</style>
- <div class="html5-video-player"><video></video><div class="ytp-fullscreen-grid"><div class="ytp-fullscreen-grid-stills-container"></div></div></div>
+ <div class="html5-video-player"><video></video><div class="ytp-fullscreen-grid"><div class="ytp-fullscreen-grid-stills-container"></div></div>
+ <div class="ytp-autonav-endscreen-countdown-overlay" style="display:none"><span id=number>8</span><a class="ytp-autonav-endscreen-link-container">next</a><button class="ytp-autonav-endscreen-upnext-cancel-button">Cancel</button></div></div>
  <ytd-watch-next-secondary-results-renderer><div id=side></div><div id=more>more</div></ytd-watch-next-secondary-results-renderer></ytd-watch-flexy>`);
  const p=document.querySelector('.html5-video-player');
- document.querySelector('ytd-watch-flexy').data={playerOverlays:{playerOverlayRenderer:{endScreen:{watchNextEndScreenRenderer:{results:tiles.filter(t=>t[1]!==undefined).map(([v,n])=>({endScreenVideoRenderer:{videoId:v,shortBylineText:byline(n)}}))}}}}};
- for(const [v,n,list] of tiles){const a=document.createElement('a');a.className='ytp-modern-videowall-still';a.id='tile-'+v;a.dataset.isList=!!list;a.href='https://www.youtube.com/watch?v='+v;a.textContent=v;p.querySelector('.ytp-fullscreen-grid-stills-container').append(a)}}
-function endVideo(){const p=document.querySelector('.html5-video-player');p.classList.remove('ytp-fullscreen-grid-active');p.classList.add('ended-mode');p.querySelector('video').dispatchEvent(new Event('ended'))}
+ document.querySelector('ytd-watch-flexy').data={playerOverlays:{playerOverlayRenderer:{endScreen:{watchNextEndScreenRenderer:{results:tiles.filter(t=>t[1]!==undefined).map(([v,n])=>({endScreenVideoRenderer:{videoId:v,shortBylineText:byline(n)}}))}},autoplay:{playerOverlayAutoplayRenderer:{videoId:next[0],byline:byline(next[1])}}}}};
+ for(const [v,n,list] of tiles){const a=document.createElement('a');a.className='ytp-modern-videowall-still';a.id='tile-'+v;a.dataset.isList=!!list;a.href='https://www.youtube.com/watch?v='+v;a.textContent=v;p.querySelector('.ytp-fullscreen-grid-stills-container').append(a)}
+ p.querySelector('.ytp-autonav-endscreen-link-container').href='https://www.youtube.com/watch?v='+next[0];
+ p.querySelector('button').onclick=()=>{window.cancelled=(window.cancelled||0)+1;p.querySelector('.ytp-autonav-endscreen-countdown-overlay').style.display='none';p.classList.add('ytp-fullscreen-grid-active')};}
+function endVideo(){const p=document.querySelector('.html5-video-player');window.cancelled=0;p.classList.remove('ytp-fullscreen-grid-active');p.classList.add('ended-mode');p.querySelector('video').dispatchEvent(new Event('ended'));setTimeout(()=>{p.querySelector('.ytp-autonav-endscreen-countdown-overlay').style.display=''},50)}
+function tick(){document.querySelector('#number').textContent--}
 </script>"""
 
 
