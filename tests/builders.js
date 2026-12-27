@@ -29,6 +29,8 @@ module.exports = {
         } } } } },
       },
     }),
+  sidebarShort: (videoId, id) =>
+    lockup(videoId, { decoratedAvatarViewModel: tap(id) }, { contentType: "LOCKUP_CONTENT_TYPE_SHORT" }).content.lockupViewModel,
   shortCard: (videoId) => ({
     content: { shortsLockupViewModel: { onTap: { innertubeCommand: { reelWatchEndpoint: { videoId } } } } },
   }),

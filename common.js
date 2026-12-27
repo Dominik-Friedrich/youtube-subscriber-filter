@@ -5,6 +5,8 @@
 
   YSF.DEFAULTS = Object.freeze({
     enabled: true,
+    filterHome: true,
+    filterSidebar: true,
     minSubscribers: 5000,
     unknownPolicy: "allow", // "allow" | "hide"
     includeShorts: true,
@@ -13,8 +15,12 @@
     unknownCacheHours: 1,
     unknownCacheUnit: "hours",
     maxConcurrent: 3,
+    sidebarLookups: 60, // without scrolling further down
     pausedUntil: 0, // epoch ms; filtering is off until then
   });
+
+  /** One on/off setting for each place that is filtered. */
+  YSF.PLACE_SETTINGS = Object.freeze(["filterHome", "filterSidebar"]);
 
   // [min, max] for numeric settings
   YSF.LIMITS = Object.freeze({
@@ -22,6 +28,7 @@
     cacheHours: [1, 8760],
     unknownCacheHours: [0.25, 8760],
     maxConcurrent: [1, 6],
+    sidebarLookups: [20, 500], // YouTube loads about 20 videos at a time
   });
 
   YSF.UNIT_HOURS = Object.freeze({ hours: 1, days: 24, weeks: 168 });
@@ -49,11 +56,11 @@
     }
     s.minSubscribers = Math.round(s.minSubscribers);
     s.maxConcurrent = Math.round(s.maxConcurrent);
+    s.sidebarLookups = Math.round(s.sidebarLookups);
     for (const key of ["cacheUnit", "unknownCacheUnit"]) {
       if (!Object.hasOwn(YSF.UNIT_HOURS, s[key])) s[key] = "hours";
     }
-    s.enabled = s.enabled !== false;
-    s.includeShorts = s.includeShorts !== false;
+    for (const key of ["enabled", ...YSF.PLACE_SETTINGS, "includeShorts"]) s[key] = s[key] !== false;
     s.unknownPolicy = s.unknownPolicy === "hide" ? "hide" : "allow";
     s.pausedUntil = Number(s.pausedUntil) || 0;
     return s;

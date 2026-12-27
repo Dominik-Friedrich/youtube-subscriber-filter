@@ -20,7 +20,7 @@
       <form id="form">
         <h2>Filtering</h2>
         <label class="row check">
-          <span>Filter the homepage</span>
+          <span>Filter videos<small>Turns everything below on or off</small></span>
           <input type="checkbox" name="enabled" />
         </label>
         <label class="row">
@@ -35,8 +35,18 @@
           </select>
         </label>
         <label class="row check">
-          <span>Also filter Shorts<small>Needs one extra request per Short</small></span>
+          <span>Also filter Shorts<small>On the homepage, needs one extra request per Short</small></span>
           <input type="checkbox" name="includeShorts" />
+        </label>
+
+        <h2>Where to filter</h2>
+        <label class="row check">
+          <span>Homepage</span>
+          <input type="checkbox" name="filterHome" />
+        </label>
+        <label class="row check">
+          <span>Recommendations next to a video</span>
+          <input type="checkbox" name="filterSidebar" />
         </label>
 
         <h2>Lookups</h2>
@@ -66,6 +76,18 @@
           <span>Lookups at the same time</span>
           <input type="number" name="maxConcurrent" min="1" max="6" step="1" required />
         </label>
+        <div class="row">
+          <span>
+            <label for="sidebarLookups">Sidebar lookups before scrolling</label>
+            <button type="button" class="tip" aria-label="About this setting" aria-describedby="sidebarLookups-tip">?</button>
+            <span id="sidebarLookups-tip" class="tip-text" role="tooltip">
+              When many recommendations next to a video are hidden, YouTube keeps loading more. After this many
+              channel lookups, further videos are shown unfiltered until you scroll further down. Channels
+              already in the cache don't count. A higher number filters more, but sends YouTube more requests.
+            </span>
+          </span>
+          <input type="number" id="sidebarLookups" name="sidebarLookups" min="20" max="500" step="1" required />
+        </div>
         <p class="actions">
           <button id="pause" type="button">Pause for 1 hour</button>
           <button id="defaults" type="button">Restore defaults</button>

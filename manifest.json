@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Subscriber Filter for YouTube",
   "version": "1.1.0",
-  "description": "Hides YouTube homepage videos from channels below a subscriber count you choose. No API key, no tracking.",
+  "description": "Hides suggested YouTube videos from channels below a subscriber count you choose. No API key, no tracking.",
   "browser_specific_settings": {
     "gecko": {
       "id": "youtube-subscriber-filter@local.addon",

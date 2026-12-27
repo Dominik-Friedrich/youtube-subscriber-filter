@@ -1,6 +1,6 @@
 # Subscriber Filter for YouTube
 
-In an effort to fight slop with slop, this firefox extension hides videos on the YouTube homepage when their channel
+In an effort to fight slop with slop, this firefox extension hides videos that YouTube suggests when their channel
 has fewer subscribers than you choose (5,000 by default). It needs no API key or
 account, and its lookups go only to YouTube. MIT licensed.
 
@@ -23,7 +23,9 @@ The toolbar button opens the settings.
 
 ## What gets hidden
 
-- Only `https://www.youtube.com/`. Search, subscriptions and watch pages are untouched.
+- Videos on the homepage and in the recommendations next to a video. Search, subscriptions and
+  channel pages are untouched.
+- Each of these places can be switched off in the settings.
 - A video is hidden when its channel is **below** the minimum, which can be up to 1,000,000. Unknown
   counts are shown (this can be changed).
 - YouTube rounds counts down to three digits: "12.3K" is anything from 12,300 to 12,399.
@@ -34,6 +36,9 @@ The toolbar button opens the settings.
   The whitelist stays until you remove a channel or uninstall the add-on: clearing the cache
   and restoring the defaults don't affect it.
 - Shorts are filtered too, and can be excluded. Playlists, mixes, ads and posts are left alone.
+- YouTube loads more recommendations when many are hidden. After 60 lookups without
+  scrolling, further ones are shown unfiltered until you scroll further down. The number can be
+  changed in the settings.
 - While a channel is being looked up, its card stays blank. Channels
   already in the cache are decided before the card is drawn.
 
@@ -41,7 +46,7 @@ The toolbar button opens the settings.
 
 | File                        | Role                                                        |
 |-----------------------------|-------------------------------------------------------------|
-| `content.js`, `content.css` | Watch the homepage, decide and hide cards, perform requests |
+| `content.js`, `content.css` | Watch the page, decide and hide cards, perform requests     |
 | `card-parser.js`            | Card → video and channel IDs                                |
 | `subscriber-service.js`     | YouTube requests and responses, count parsing, lookup queue |
 | `cache.js`                  | Cache in `browser.storage.local`, keyed by channel ID       |

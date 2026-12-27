@@ -7,7 +7,7 @@ does, how to install it and how to release it; this file covers what isn't obvio
 
 - Firefox only, Manifest V3, plain JavaScript. No bundler, no runtime dependencies.
 - Independent of BlockTube: don't use, modify or integrate it.
-- Filters `https://www.youtube.com/` (path exactly `/`) and nothing else.
+- Filters the homepage (path exactly `/`) and, on `/watch`, the sidebar. Nothing else. Each has its own setting, on by default.
 - Default minimum 5,000. Strictly below is hidden; equal or above is shown.
 - **Unknown is never zero.** A missing, hidden or unparsable count is `null` and is shown by
   default. A failed request or an unrecognised response always shows the video, even with "hide
@@ -32,6 +32,10 @@ content.js ──"ysf:lookup"──▶ background.js ─▶ SubscriberService (q
   reject (not tested). Refreshing a channel from the settings therefore needs an open YouTube tab.
 - `content.js` keeps a copy of the cache in memory so cached channels are decided synchronously
   in the MutationObserver callback, before the card is painted. Don't make that path async.
+- `PLACES` in `content.js` lists where videos are filtered. `html[data-ysf-active]` holds the
+  names of the active ones, and `content.css` only acts on those.
+- Hidden sidebar cards make YouTube load more, without anyone scrolling. `sidebarLookups`
+  bounds the lookups this causes. Don't remove it.
 - Files are classic scripts that attach to `globalThis.YSF`, so the background script, content
   script, settings page and Node tests can all load them. Load order is set in `manifest.json`.
 - Storage keys: `settings`, `ch:<channel ID>`, `alias:<lowercase path>`, `allow:<channel ID>`.
@@ -71,6 +75,9 @@ Observed on the live site. None of it is documented, so check again before relyi
 - **Visited pages stay in the document**, hidden, after navigating back to the homepage. Only cards
   inside `ytd-browse[page-subtype="home"]` count.
 - **Elements are reused** for other videos, so state is tied to the card's content, not the element.
+- **Sidebar:** plain `yt-lockup-view-model` cards with the same data as on the homepage. Shorts
+  are `LOCKUP_CONTENT_TYPE_SHORT` there and do carry a channel. Hiding all cards made YouTube
+  load 128 more within seconds.
 - **Grid margins:** the first card in each row has no left margin. Hiding cards moves others
   between rows, so `content.css` evens the margins out. Without that rule the columns go jagged.
 
@@ -88,6 +95,7 @@ Observed on the live site. None of it is documented, so check again before relyi
   with `tests/builders.js` and the page in `fake_youtube.py`.
 - **Not verified during development:** the add-on running on a real, filled homepage. Signed-out
   sessions get an empty one. Card data was checked on live sidebar and channel-page cards.
+  The watch page was inspected signed out, in a Chromium browser, not in Firefox.
 
 ## Packaging and releases
 

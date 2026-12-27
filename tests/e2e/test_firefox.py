@@ -215,6 +215,62 @@ try:
     driver.switch_to.window(next(h for h in driver.window_handles if h != page))
     check("...and keeps the settings", js("return document.forms[0].elements.minSubscribers.value"), "5000")
 
+    # Watch page
+    def shown_ids(selector):
+        return js("return [...document.querySelectorAll(arguments[0])].filter(e=>e.getClientRects().length&&getComputedStyle(e).visibility==='visible').map(e=>e.id)", selector)
+
+    def on_watch(script):
+        driver.switch_to.window(page)
+        return js(script)
+
+    def to_settings():
+        driver.switch_to.window(next(h for h in driver.window_handles if h != page))
+
+    side = "ytd-watch-next-secondary-results-renderer yt-lockup-view-model"
+    on_watch("""go('/watch?v=aaaaaaaaaaa');
+        fetched = 99;
+        watch();
+        side('sideHigh', sideVideo('vid00000100',5)); side('sideLow', sideVideo('vid00000004',4)); side('sideUnknown', sideVideo('vid00000003',3));
+        side('sideMixed', collab('vid00000007',4,5).content.lockupViewModel); side('collabLowSide', collab('collabTile1',4,11).content.lockupViewModel);
+        side('sideShort', lock('shortLow002',{decoratedAvatarViewModel:tap(cid(4))},'SHORT').content.lockupViewModel);
+        side('sidePlaylist', lock('PL2',{decoratedAvatarViewModel:tap(cid(4))},'PLAYLIST').content.lockupViewModel)""")
+    check("the sidebar is filtered like the homepage", wait(lambda: shown_ids(side) == ["sideHigh", "sideUnknown", "sideMixed", "sidePlaylist"]) or shown_ids(side))
+    to_settings()
+    set_field("filterSidebar", False)
+    on_watch("0")
+    check("the sidebar can be left alone", wait(lambda: "sideLow" in shown_ids(side)))
+    js("go('/')")
+    check("going back to the homepage filters it", wait(lambda: hidden() == sorted(set(LOW) - {"low300", "collabLow", "low4990"})) or hidden())
+    to_settings()
+    set_field("filterHome", False)
+    check("the homepage can be left alone", on_page([]))
+    js("document.getElementById('defaults').click()")
+    time.sleep(0.4)
+    check("defaults filter everywhere", js("return ['filterHome','filterSidebar'].map(n=>document.forms[0].elements[n].checked)"), [True] * 2)
+
+    before = len(yt.log)
+    on_watch("go('/watch?v=ccccccccccc'); watch(); fetched=0; window.loader=setInterval(moreWhenVisible, 100)")
+    time.sleep(4)
+    loaded = js("return document.querySelectorAll(arguments[0]).length", side)
+    asked = len(yt.log) - before
+    check("hiding everything doesn't load the sidebar forever", (loaded < 160, 40 <= asked <= 62), (True, True))
+    check("...the rest is shown", len(shown_ids(side)) > 0)
+    before = len(yt.log)
+    to_settings()
+    set_field("sidebarLookups", 70)
+    check("a higher limit applies to open tabs", wait(lambda: 5 <= len(yt.log) - before) and not time.sleep(1) and len(yt.log) - before <= 12)
+    js("document.querySelector('.tip').focus()")
+    check("the limit is explained in a tooltip", js("return getComputedStyle(document.getElementById('sidebarLookups-tip')).display"), "block")
+    driver.save_full_page_screenshot(os.environ.get("SHOT3", f"{work}/tooltip.png"))
+    on_watch("0")
+    js("clearInterval(window.loader); window.dispatchEvent(new Event('scroll'))")
+    time.sleep(0.5)
+    check("...not even when the page moves by itself", len(shown_ids(side)) > 0)
+    js("window.scrollTo(0, 50)")
+    check("...until someone scrolls down", wait(lambda: shown_ids(side) == []))
+    js("go('/')")
+    to_settings()
+
     # Things going wrong
     def homepage(script):
         settings_tab = driver.current_window_handle

@@ -35,6 +35,17 @@ button { cursor: pointer; }
 button:hover { border-color: var(--accent); }
 button:disabled, button[aria-disabled="true"] { opacity: 0.55; cursor: default; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.row:has(.tip) { position: relative; }
+.tip {
+  width: 20px; height: 20px; padding: 0; margin-left: 4px; border-radius: 50%;
+  color: var(--muted); font-size: 13px; line-height: 1;
+}
+.tip-text {
+  display: none; position: absolute; left: 0; bottom: calc(100% - 4px); z-index: 1; max-width: 480px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px;
+  font-size: 13px; box-shadow: 0 4px 16px rgb(0 0 0 / 0.2);
+}
+.tip:hover + .tip-text, .tip:focus + .tip-text { display: block; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 12px 0; }
 #saved, #message, #allow-message, .hint { color: var(--muted); }
 .hint { margin: 0; }

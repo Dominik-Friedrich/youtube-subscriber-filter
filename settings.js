@@ -4,7 +4,7 @@
   const $ = (id) => document.getElementById(id);
   const form = $("form");
   const ORIGINS = { origins: ["https://www.youtube.com/*"] };
-  const CHECKBOXES = ["enabled", "includeShorts"];
+  const CHECKBOXES = ["enabled", "includeShorts", ...YSF.PLACE_SETTINGS];
   const NUMBERS = Object.keys(YSF.LIMITS);
   const DURATIONS = { cacheHours: "cacheUnit", unknownCacheHours: "unknownCacheUnit" };
   const MAX_ROWS = 300;
@@ -51,7 +51,7 @@
       ? "Filtering is off."
       : paused
         ? `Paused until ${time}.`
-        : `Hiding homepage videos from channels with fewer than ${settings.minSubscribers.toLocaleString()} subscribers.`;
+        : `Hiding videos from channels with fewer than ${settings.minSubscribers.toLocaleString()} subscribers.`;
     $("pause").textContent = paused ? "Resume now" : "Pause for 1 hour";
     $("pause").disabled = !settings.enabled;
   }
@@ -255,7 +255,7 @@
     redraw($("rows"), matches.slice(0, MAX_ROWS).map(renderRow), $("search"));
     $("empty").hidden = matches.length > 0 && matches.length <= MAX_ROWS;
     $("empty").textContent = !channels.length
-      ? "Nothing cached yet. Open the YouTube homepage and channels will appear here."
+      ? "Nothing cached yet. Open YouTube and channels will appear here."
       : !matches.length
         ? "No cached channel matches."
         : `Showing the ${MAX_ROWS} most recent. Search to find others.`;

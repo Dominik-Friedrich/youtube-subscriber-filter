@@ -1,6 +1,6 @@
 "use strict";
 /*
- * Works out which video and channel(s) a homepage card belongs to.
+ * Works out which video and channel(s) a card belongs to.
  *
  * Current cards often have no channel link in the DOM (the avatar is a plain
  * button), so the component's own data is read first: it holds the canonical
@@ -10,6 +10,7 @@
   const YSF = (globalThis.YSF = globalThis.YSF || {});
 
   YSF.CARD_SELECTOR = "ytd-rich-item-renderer";
+  YSF.SIDEBAR_SELECTOR = "ytd-watch-next-secondary-results-renderer yt-lockup-view-model";
 
   const isId = (v) => typeof v === "string" && YSF.CHANNEL_ID_RE.test(v);
   const isVideo = (v) => typeof v === "string" && YSF.VIDEO_ID_RE.test(v);
@@ -65,6 +66,11 @@
     return linked.filter(isId);
   };
 
+  const LOCKUP_KINDS = {
+    LOCKUP_CONTENT_TYPE_VIDEO: "video",
+    LOCKUP_CONTENT_TYPE_SHORT: "short", // in the sidebar
+  };
+
   const result = (kind, videoId, ids) => ({
     kind,
     videoId,
@@ -79,9 +85,10 @@
     const lockup = content.lockupViewModel || (content.contentType && content.contentId ? content : null);
     if (lockup) {
       // Playlists, mixes, podcasts and the like are not videos.
-      if (lockup.contentType !== "LOCKUP_CONTENT_TYPE_VIDEO") return null;
+      const kind = LOCKUP_KINDS[lockup.contentType];
+      if (!kind) return null;
       if (!isVideo(lockup.contentId)) return undefined;
-      return result("video", lockup.contentId, lockupChannels(lockup));
+      return result(kind, lockup.contentId, lockupChannels(lockup));
     }
 
     const short = content.shortsLockupViewModel;

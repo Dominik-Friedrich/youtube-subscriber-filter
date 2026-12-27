@@ -39,6 +39,14 @@ function home(){document.body.insertAdjacentHTML('beforeend','<ytd-browse page-s
  add('shortLow2',short('shortLow001'),'<a href="/shorts/shortLow001">s</a>',document.querySelector('#shelfLow div'));}
 function go(p){document.dispatchEvent(new CustomEvent('yt-navigate-start',{bubbles:true}));history.pushState({},'',p);document.dispatchEvent(new CustomEvent('yt-navigate-finish',{bubbles:true}))}
 if(location.pathname==='/')setTimeout(home,150);
+// Watch page
+var fetched=0,sideId=0;
+function side(id,d){const c=document.createElement('yt-lockup-view-model');c.id=id;c.rawProps={data:()=>d};c.innerHTML='<a href="/watch?v='+d.contentId+'">'+id+'</a>';document.querySelector('#side').append(c)}
+var sideVideo=(v,n)=>video(v,n).content.lockupViewModel;
+function moreWhenVisible(){const m=document.querySelector('#more');if(!m||fetched>=8)return;if(m.getBoundingClientRect().top<innerHeight){fetched++;for(let i=0;i<20;i++){const n=100+sideId++;side('auto'+n,sideVideo('auto'+String(n).padStart(7,'0'),n))}}}
+function watch(){document.querySelector('ytd-watch-flexy')?.remove();
+ document.body.insertAdjacentHTML('beforeend',`<ytd-watch-flexy style="display:block"><style>yt-lockup-view-model{display:block;height:60px}</style>
+ <ytd-watch-next-secondary-results-renderer><div id=side></div><div id=more>more</div></ytd-watch-next-secondary-results-renderer></ytd-watch-flexy>`)}
 </script>"""
 
 
@@ -80,6 +88,7 @@ class FakeYouTube:
                             return self.reply(404, {"error": {"code": 404}})
                         return self.reply(200, {"endpoint": {"browseEndpoint": {"browseId": cid(n)}}})
                     n = int(body["browseId"][2:])
+                    text = fake.counts.get(n, "3 subscribers")
                     if fake.mode == "new-format":
                         return self.reply(200, {"header": {"somethingNew": {}}})
                     if fake.mode == "broken":
@@ -87,8 +96,8 @@ class FakeYouTube:
                     if fake.mode == "rate-limited":
                         return self.reply(429, {})
                     parts = [{"text": {"content": "9 videos"}}]
-                    if fake.counts[n]:
-                        parts.insert(0, {"text": {"content": fake.counts[n]}})
+                    if text:
+                        parts.insert(0, {"text": {"content": text}})
                     self.reply(200, {
                         "metadata": {"channelMetadataRenderer": {"externalId": cid(n), "title": f"Channel {n}"}},
                         "header": {"pageHeaderRenderer": {"content": {"pageHeaderViewModel": {"metadata": {

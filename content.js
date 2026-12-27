@@ -1,5 +1,5 @@
 "use strict";
-/* Finds homepage cards, decides each one, and performs requests for the background script. */
+/* Finds video cards, decides each one, and performs requests for the background script. */
 (() => {
   const { YSF } = globalThis;
   const HOLD_MS = 2500; // longest time a card stays invisible while being looked up
@@ -10,7 +10,7 @@
   let settings = null; // null until storage has been read
   const entries = new Map(); // storage key -> entry; makes cached decisions synchronous
   const videoResults = new Map(); // videoId -> entry; memory only
-  const cards = new WeakMap(); // card element -> { signature, parsed, since, answers, asked, retries }
+  const cards = new WeakMap(); // card element -> { place, signature, parsed, since, answers, asked, retries }
   let resumeTimer = 0;
 
   // --- Requests on behalf of the background script ------------------------
@@ -41,8 +41,39 @@
 
   // --- Deciding -----------------------------------------------------------
 
-  const isHome = () => location.pathname === "/";
-  const isActive = () => settings !== null && isHome() && YSF.isFiltering(settings);
+  /**
+   * YouTube keeps pages you visited in the document, so while the address is the
+   * homepage's there can also be cards of a channel page, for example.
+   */
+  function isHomeCard(card) {
+    const page = card.closest("ytd-browse");
+    return !page || page.getAttribute("page-subtype") === "home";
+  }
+
+  /*
+   * Where videos are filtered. `name` is what content.css looks for in
+   * html[data-ysf-active], `setting` switches the place on or off.
+   */
+  const SIDEBAR = {
+    name: "sidebar",
+    setting: "filterSidebar",
+    path: "/watch",
+    selector: YSF.SIDEBAR_SELECTOR,
+  };
+  const PLACES = [
+    { name: "home", setting: "filterHome", path: "/", selector: YSF.CARD_SELECTOR, owns: isHomeCard },
+    SIDEBAR,
+  ];
+  const ANY_CARD = PLACES.map((place) => place.selector).join();
+
+  const isActive = (place) =>
+    settings !== null &&
+    location.pathname === place.path &&
+    settings[place.setting] &&
+    YSF.isFiltering(settings);
+
+  const cardsOf = (place) =>
+    [...document.querySelectorAll(place.selector)].filter((card) => !place.owns || place.owns(card));
 
   const refKey = (ref) => ref.id || ref.path || ref.videoId;
 
@@ -61,17 +92,6 @@
     const id = ref.id || answer?.id || entries.get(YSF.ALIAS_PREFIX + ref.path)?.id;
     return id !== undefined && entries.has(YSF.ALLOW_PREFIX + id);
   }
-
-  /**
-   * YouTube keeps pages you visited in the document, so while the address is the
-   * homepage's there can also be cards of a channel page, for example.
-   */
-  function isHomeCard(card) {
-    const page = card.closest("ytd-browse");
-    return !page || page.getAttribute("page-subtype") === "home";
-  }
-
-  const homeCards = () => [...document.querySelectorAll(YSF.CARD_SELECTOR)].filter(isHomeCard);
 
   function setState(card, value) {
     if (value === "show") card.removeAttribute("data-ysf");
@@ -101,23 +121,28 @@
   }
 
   /** @returns whether the card was new and is being handled */
-  function process(card) {
+  function process(card, place) {
     const parsed = YSF.parseCard(card);
     const signature = parsed ? parsed.kind + parsed.videoId + parsed.refs.map(refKey) : "";
     let state = cards.get(card);
     // YouTube reuses elements for other videos, so compare content, not elements.
     if (state && state.signature === signature) return false;
-    state = { signature, parsed, since: Date.now(), answers: new Map(), asked: new Set(), retries: 0 };
+    state = { place, signature, parsed, since: Date.now(), answers: new Map(), asked: new Set(), retries: 0 };
     cards.set(card, state);
     start(card, state);
     return true;
   }
 
+  /** Decides a card again even if it is unchanged: the settings may not be. */
+  function refresh(card, place) {
+    if (!process(card, place)) start(card, cards.get(card));
+  }
+
   function start(card, state) {
     const missing = apply(card, state).filter((ref) => !state.asked.has(refKey(ref)));
-    if (!missing.length) return;
+    if (!missing.length || !withinBudget(card, state, missing.length)) return;
     const update = () => {
-      // Also runs away from the homepage: a card must never be left invisible.
+      // Also runs on other pages: a card must never be left invisible.
       if (cards.get(card) === state) apply(card, state);
     };
     setTimeout(update, HOLD_MS + 10);
@@ -137,6 +162,55 @@
     }
   }
 
+  // Every hidden sidebar card brings the end of the list closer, and YouTube then
+  // loads more. With a high minimum that would go on without anyone scrolling, so
+  // the number of lookups is limited until someone does. Cards beyond it are shown,
+  // which also stops YouTube from loading more.
+  let unseen = 0;
+  let unseenVideo = "";
+  let deepest = 0; // scroll position; see onScroll
+  const postponed = new Set(); // cards
+
+  const currentVideo = () => new URLSearchParams(location.search).get("v");
+
+  function withinBudget(card, state, lookups) {
+    if (state.place !== SIDEBAR) return true;
+    if (currentVideo() !== unseenVideo) {
+      unseenVideo = currentVideo();
+      deepest = 0;
+      resumePostponed();
+    }
+    if (unseen >= settings.sidebarLookups) {
+      state.since = 0; // no longer waiting for an answer
+      setState(card, "show");
+      postponed.add(card);
+      return false;
+    }
+    unseen += lookups;
+    return true;
+  }
+
+  function resumePostponed() {
+    unseen = 0;
+    const due = [...postponed];
+    postponed.clear();
+    for (const card of due) {
+      const state = cards.get(card);
+      if (!card.isConnected || !isActive(state.place)) continue;
+      state.since = Date.now();
+      start(card, state);
+    }
+  }
+
+  // Only going further down counts. The browser also moves the page by itself when
+  // hidden cards make it shorter, but never further down than someone has been.
+  function onScroll() {
+    if (window.scrollY <= deepest) return;
+    deepest = window.scrollY;
+    resumePostponed();
+  }
+  window.addEventListener("scroll", onScroll, { passive: true });
+
   // Cards whose lookup failed are shown, and looked up again a little later.
   const retrying = new Set();
   let retryTimer = 0;
@@ -151,11 +225,11 @@
     const due = [...retrying].filter((card) => card.isConnected && cards.has(card));
     retrying.clear();
     for (const card of due) {
-      if (!isActive()) {
+      const state = cards.get(card);
+      if (!isActive(state.place)) {
         retryLater(card); // nothing to do for now; keep it in mind
         continue;
       }
-      const state = cards.get(card);
       if (state.retries++ >= MAX_RETRIES) continue;
       for (const [key, answer] of state.answers) if (answer.retry) state.answers.delete(key);
       start(card, state);
@@ -164,18 +238,23 @@
 
   // --- Watching the page --------------------------------------------------
 
-  /** Decides every card again, also unchanged ones: the settings may not be. */
+  /** @returns whether the active places changed */
+  function markActive() {
+    const active = PLACES.filter(isActive).map((place) => place.name).join(" ");
+    if (active === (root.getAttribute("data-ysf-active") || "")) return false;
+    if (active) root.setAttribute("data-ysf-active", active);
+    else root.removeAttribute("data-ysf-active");
+    return true;
+  }
+
   function refreshAll() {
-    for (const card of homeCards()) {
-      if (!process(card)) start(card, cards.get(card));
+    for (const place of PLACES.filter(isActive)) {
+      for (const card of cardsOf(place)) refresh(card, place);
     }
   }
 
   function syncActive() {
-    const active = isActive();
-    if (active === root.hasAttribute("data-ysf-active")) return;
-    root.toggleAttribute("data-ysf-active", active);
-    if (active) refreshAll();
+    if (markActive()) refreshAll();
   }
 
   /** Settings or whitelist changed: decide every known card again. */
@@ -183,9 +262,8 @@
     clearTimeout(resumeTimer);
     const wait = settings.pausedUntil - Date.now();
     if (settings.enabled && wait > 0) resumeTimer = setTimeout(syncActive, Math.min(wait + 50, 2 ** 31 - 1));
-    const active = isActive();
-    root.toggleAttribute("data-ysf-active", active);
-    if (active) refreshAll();
+    markActive();
+    refreshAll();
   }
 
   /** New counts arrived, from a refresh or another tab: update the cards they belong to. */
@@ -193,7 +271,7 @@
     for (const [videoId, entry] of videoResults) {
       if (updated.has(entry.id)) videoResults.set(videoId, updated.get(entry.id));
     }
-    for (const card of homeCards()) {
+    for (const card of PLACES.filter(isActive).flatMap(cardsOf)) {
       const state = cards.get(card);
       if (!state?.parsed) continue;
       let affected = state.parsed.refs.some((ref) => updated.has(ref.id));
@@ -218,18 +296,21 @@
         target.querySelectorAll(YSF.CARD_SELECTOR).forEach((card) => touched.add(card));
         continue;
       }
-      const owner = target.closest?.(YSF.CARD_SELECTOR);
+      const owner = target.closest?.(ANY_CARD);
       if (owner) {
         touched.add(owner);
         continue;
       }
       for (const node of addedNodes) {
         if (node.nodeType !== Node.ELEMENT_NODE) continue;
-        if (node.matches(YSF.CARD_SELECTOR)) touched.add(node);
-        else node.querySelectorAll(YSF.CARD_SELECTOR).forEach((card) => touched.add(card));
+        if (node.matches(ANY_CARD)) touched.add(node);
+        else node.querySelectorAll(ANY_CARD).forEach((card) => touched.add(card));
       }
     }
-    for (const card of touched) if (card.isConnected && isHomeCard(card)) process(card);
+    for (const card of touched) {
+      const place = PLACES.find(({ selector }) => card.matches(selector));
+      if (card.isConnected && place && isActive(place) && (!place.owns || place.owns(card))) process(card, place);
+    }
   });
   observer.observe(root, {
     childList: true,
@@ -259,7 +340,7 @@
     }
     if (Object.keys(changes).some((k) => k === YSF.SETTINGS_KEY || k.startsWith(YSF.ALLOW_PREFIX))) {
       reapplyAll();
-    } else if (updated.size && isActive()) {
+    } else if (updated.size) {
       applyFresh(updated);
     }
   });

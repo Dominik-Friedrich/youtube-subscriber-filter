@@ -133,12 +133,20 @@ test("card data", () => {
   assert.equal(YSF.parseCardData({}), undefined);
 });
 
+test("Shorts in the sidebar name their channel", () => {
+  const a = make.id(1), v = "jNQXAC9IVRw";
+  assert.deepEqual(YSF.parseCardData(make.sidebarShort(v, a)), { kind: "short", videoId: v, refs: [{ id: a }] });
+});
+
 test("settings are validated", () => {
   const s = settings({ minSubscribers: "abc", maxConcurrent: 99, cacheHours: -1, unknownPolicy: "?" });
   assert.deepEqual([s.minSubscribers, s.maxConcurrent, s.cacheHours, s.unknownPolicy], [5000, 6, 1, "allow"]);
   assert.equal(settings({ minSubscribers: 5_000_000 }).minSubscribers, 1_000_000);
   assert.equal(settings({ cacheHours: 48 }).cacheUnit, "hours"); // saved before units existed
   assert.equal(settings({ cacheUnit: "days" }).cacheUnit, "days");
+  assert.equal(settings({ minSubscribers: 1 }).filterSidebar, true); // saved before places existed
+  assert.deepEqual([undefined, 5, 90.4, 9999].map((n) => settings(n && { sidebarLookups: n }).sidebarLookups), [60, 20, 90, 500]);
+  assert.equal(settings({ filterSidebar: false }).filterSidebar, false);
   assert.equal(settings({ cacheUnit: "toString" }).cacheUnit, "hours");
 });
 
