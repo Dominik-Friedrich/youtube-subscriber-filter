@@ -264,6 +264,13 @@ try:
     check("a grid with nothing left disappears", js("return getComputedStyle(document.querySelector('.ytp-fullscreen-grid')).display"), "none")
     js("go('/watch?v=bbbbbbbbbbb')")
 
+    js("go('/live/ddddddddddd'); watch([['vid00000004',4],['vid00000100',5]], ['vid00000004',4]); side('sideLow', sideVideo('vid00000004',4)); side('sideHigh', sideVideo('vid00000100',5))")
+    check("the sidebar of a livestream is filtered", wait(lambda: shown_ids(side) == ["sideHigh"]))
+    time.sleep(1.3)
+    js("endVideo()")
+    check("...and so are autoplay and the suggestions after it", wait(lambda: js("return window.cancelled") == 1 and tiles() == ["vid00000100"]))
+    js("go('/watch?v=bbbbbbbbbbb'); watch([['vid00000004',4],['bareLow0002']], ['vid00000004',4])")
+
     to_settings()
     set_field("stopAutoplay", False)
     set_field("filterEndScreen", False)

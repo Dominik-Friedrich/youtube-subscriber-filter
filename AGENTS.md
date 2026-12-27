@@ -7,7 +7,7 @@ does, how to install it and how to release it; this file covers what isn't obvio
 
 - Firefox only, Manifest V3, plain JavaScript. No bundler, no runtime dependencies.
 - Independent of BlockTube: don't use, modify or integrate it.
-- Filters the homepage (path exactly `/`) and, on `/watch`, the sidebar, the suggestions after a
+- Filters the homepage (path exactly `/`) and, on `/watch` and `/live/…`, the sidebar, the suggestions after a
   video and autoplay's next video. Nothing else. Each has its own setting, on by default.
 - Autoplay is only ever cancelled, never redirected, and never in a playlist or mix.
 - Default minimum 5,000. Strictly below is hidden; equal or above is shown.
@@ -88,6 +88,8 @@ Observed on the live site. None of it is documented, so check again before relyi
 - **Watch page data:** `ytd-watch-flexy`'s `data` has the end-screen and autoplay videos with their
   channel IDs, but none for collaborations. Those are judged by their sidebar card or shown;
   oEmbed names only the uploader. The data follows navigation; `ytInitialData` does not.
+- **Livestreams:** a link to `/live/<video ID>` keeps that address and shows a normal watch page.
+  Within YouTube, livestreams open on `/watch`.
 - **Autoplay:** the countdown is in the page all along, hidden by an inline style. Clicking its
   Cancel button from a script works and brings up the suggestions.
 - **Grid margins:** the first card in each row has no left margin. Hiding cards moves others

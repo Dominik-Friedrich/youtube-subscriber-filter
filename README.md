@@ -24,7 +24,7 @@ The toolbar button opens the settings.
 ## What gets hidden
 
 - Videos on the homepage, in the recommendations next to a video, and among the suggestions
-  the player shows when a video ends. Search, subscriptions and channel pages are untouched.
+  the player shows when a video ends. This includes livestreams. Search, subscriptions and channel pages are untouched.
 - Autoplay is cancelled when the next video is one that would be hidden. In playlists and mixes
   it isn't. The player's Next button can still lead to such a video.
 - Each of these places can be switched off in the settings.

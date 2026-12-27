@@ -53,30 +53,33 @@
 
   /*
    * Where videos are filtered. `name` is what content.css looks for in
-   * html[data-ysf-active], `setting` switches the place on or off.
+   * html[data-ysf-active], `setting` switches the place on or off, `path` is
+   * tested against the address.
    */
+  const HOMEPAGE = /^\/$/;
+  const WATCH_PAGE = /^\/(watch$|live\/)/; // links to livestreams can use /live/<video ID>
   const PLAYER_PARTS = [
     {
       name: "endscreen",
       setting: "filterEndScreen",
-      path: "/watch",
+      path: WATCH_PAGE,
       selector: ".ytp-fullscreen-grid .ytp-modern-videowall-still",
     },
     {
       name: "autoplay",
       setting: "stopAutoplay",
-      path: "/watch",
+      path: WATCH_PAGE,
       selector: ".ytp-autonav-endscreen-countdown-overlay a.ytp-autonav-endscreen-link-container",
     },
   ];
   const SIDEBAR = {
     name: "sidebar",
     setting: "filterSidebar",
-    path: "/watch",
+    path: WATCH_PAGE,
     selector: YSF.SIDEBAR_SELECTOR,
   };
   const PLACES = [
-    { name: "home", setting: "filterHome", path: "/", selector: YSF.CARD_SELECTOR, owns: isHomeCard },
+    { name: "home", setting: "filterHome", path: HOMEPAGE, selector: YSF.CARD_SELECTOR, owns: isHomeCard },
     SIDEBAR,
     ...PLAYER_PARTS,
   ];
@@ -86,7 +89,7 @@
 
   const isActive = (place) =>
     settings !== null &&
-    location.pathname === place.path &&
+    place.path.test(location.pathname) &&
     settings[place.setting] &&
     YSF.isFiltering(settings);
 
@@ -190,7 +193,7 @@
   let deepest = 0; // scroll position; see onScroll
   const postponed = new Set(); // cards
 
-  const currentVideo = () => new URLSearchParams(location.search).get("v");
+  const currentVideo = () => location.pathname + new URLSearchParams(location.search).get("v");
 
   function withinBudget(card, state, lookups) {
     if (state.place !== SIDEBAR) return true;
