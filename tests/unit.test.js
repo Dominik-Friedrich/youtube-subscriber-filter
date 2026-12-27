@@ -138,6 +138,29 @@ test("Shorts in the sidebar name their channel", () => {
   assert.deepEqual(YSF.parseCardData(make.sidebarShort(v, a)), { kind: "short", videoId: v, refs: [{ id: a }] });
 });
 
+test("watch page data: channels of suggested videos", () => {
+  const a = make.id(1), b = make.id(2);
+  const [v1, v2, v3, v4] = ["1", "2", "3", "4"].map((n) => n.repeat(11));
+  const data = make.watchData([[v1, a], [v2, null], [v3, a, null], [v4, a, b], ["bad id", a]]);
+  // Half-known collaborations are marked: one small channel mustn't hide a big one.
+  assert.deepEqual([...YSF.parseWatchData(data)], [[v1, [a]], [v2, null], [v3, null], [v4, [a, b]]]);
+  for (const odd of [null, {}, { playerOverlays: 5 }]) assert.equal(YSF.parseWatchData(odd).size, 0);
+});
+
+test("links in the player", () => {
+  const v = "jNQXAC9IVRw", collab = "ccccccccccc", refs = [{ id: make.id(1) }];
+  const known = { kind: "short", videoId: v, refs };
+  const link = (href, list = false) => ({ getAttribute: () => href, closest: () => (list ? {} : null) });
+  const parse = (...args) => YSF.parsePlayerLink(link(...args), new Map([[v, known], [collab, null]]));
+  assert.deepEqual(parse("https://www.youtube.com/watch?v=" + v), known);
+  assert.equal(parse("/watch?v=" + collab), null);
+  assert.deepEqual(parse("/watch?v=aaaaaaaaaaa"), { kind: "video", videoId: "aaaaaaaaaaa", refs: [{ videoId: "aaaaaaaaaaa" }] });
+  assert.equal(parse("/shorts/aaaaaaaaaaa").kind, "short");
+  assert.equal(parse(`/watch?v=${v}&list=PL1`), null);
+  assert.equal(parse("/watch?v=" + v, true), null);
+  assert.equal(parse(null), null);
+});
+
 test("settings are validated", () => {
   const s = settings({ minSubscribers: "abc", maxConcurrent: 99, cacheHours: -1, unknownPolicy: "?" });
   assert.deepEqual([s.minSubscribers, s.maxConcurrent, s.cacheHours, s.unknownPolicy], [5000, 6, 1, "allow"]);
@@ -146,7 +169,7 @@ test("settings are validated", () => {
   assert.equal(settings({ cacheUnit: "days" }).cacheUnit, "days");
   assert.equal(settings({ minSubscribers: 1 }).filterSidebar, true); // saved before places existed
   assert.deepEqual([undefined, 5, 90.4, 9999].map((n) => settings(n && { sidebarLookups: n }).sidebarLookups), [60, 20, 90, 500]);
-  assert.equal(settings({ filterSidebar: false }).filterSidebar, false);
+  assert.equal(settings({ filterEndScreen: false }).filterEndScreen, false);
   assert.equal(settings({ cacheUnit: "toString" }).cacheUnit, "hours");
 });
 

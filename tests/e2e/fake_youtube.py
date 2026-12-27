@@ -11,7 +11,7 @@ def cid(n):
 # channel number -> text on the channel page (None: count not shown)
 COUNTS = {1: "4.99K subscribers", 2: "5K subscribers", 3: None, 4: "12 subscribers",
           5: "2.6M subscribers", 6: "300 subscribers", 7: "900 subscribers", 8: "50 subscribers"}
-VIDEO_OWNER = {"bareLow0001": "/@low", "bareLow0002": "/@low", "shortLow001": "/@low", "shortHigh01": "/@high"}
+VIDEO_OWNER = {"bareLow0001": "/@low", "bareLow0002": "/@low", "bareLow0003": "/@low", "shortLow001": "/@low", "shortHigh01": "/@high"}
 HANDLES = {"/@low": 4, "/@high": 5}
 
 PAGE = r"""<!doctype html><meta charset=utf-8><title>Fake</title>
@@ -39,14 +39,21 @@ function home(){document.body.insertAdjacentHTML('beforeend','<ytd-browse page-s
  add('shortLow2',short('shortLow001'),'<a href="/shorts/shortLow001">s</a>',document.querySelector('#shelfLow div'));}
 function go(p){document.dispatchEvent(new CustomEvent('yt-navigate-start',{bubbles:true}));history.pushState({},'',p);document.dispatchEvent(new CustomEvent('yt-navigate-finish',{bubbles:true}))}
 if(location.pathname==='/')setTimeout(home,150);
-// Watch page
-var fetched=0,sideId=0;
+// Watch page. The player's links are made of [video ID, channel number, null if named without its ID, none if the page doesn't mention it].
+var fetched=0,sideId=0,byline=n=>({runs:[{text:'x',navigationEndpoint:n?{browseEndpoint:{browseId:cid(n)}}:undefined}]});
 function side(id,d){const c=document.createElement('yt-lockup-view-model');c.id=id;c.rawProps={data:()=>d};c.innerHTML='<a href="/watch?v='+d.contentId+'">'+id+'</a>';document.querySelector('#side').append(c)}
 var sideVideo=(v,n)=>video(v,n).content.lockupViewModel;
 function moreWhenVisible(){const m=document.querySelector('#more');if(!m||fetched>=8)return;if(m.getBoundingClientRect().top<innerHeight){fetched++;for(let i=0;i<20;i++){const n=100+sideId++;side('auto'+n,sideVideo('auto'+String(n).padStart(7,'0'),n))}}}
-function watch(){document.querySelector('ytd-watch-flexy')?.remove();
- document.body.insertAdjacentHTML('beforeend',`<ytd-watch-flexy style="display:block"><style>yt-lockup-view-model{display:block;height:60px}</style>
- <ytd-watch-next-secondary-results-renderer><div id=side></div><div id=more>more</div></ytd-watch-next-secondary-results-renderer></ytd-watch-flexy>`)}
+function watch(tiles){document.querySelector('ytd-watch-flexy')?.remove();
+ document.body.insertAdjacentHTML('beforeend',`<ytd-watch-flexy style="display:block"><style>
+ yt-lockup-view-model{display:block;height:60px}.ytp-fullscreen-grid,.ytp-modern-videowall-still{display:none}
+ .ytp-fullscreen-grid-active .ytp-fullscreen-grid{display:block}.ytp-fullscreen-grid-active .ytp-modern-videowall-still:nth-child(-n+3){display:flex}</style>
+ <div class="html5-video-player"><video></video><div class="ytp-fullscreen-grid"><div class="ytp-fullscreen-grid-stills-container"></div></div></div>
+ <ytd-watch-next-secondary-results-renderer><div id=side></div><div id=more>more</div></ytd-watch-next-secondary-results-renderer></ytd-watch-flexy>`);
+ const p=document.querySelector('.html5-video-player');
+ document.querySelector('ytd-watch-flexy').data={playerOverlays:{playerOverlayRenderer:{endScreen:{watchNextEndScreenRenderer:{results:tiles.filter(t=>t[1]!==undefined).map(([v,n])=>({endScreenVideoRenderer:{videoId:v,shortBylineText:byline(n)}}))}}}}};
+ for(const [v,n,list] of tiles){const a=document.createElement('a');a.className='ytp-modern-videowall-still';a.id='tile-'+v;a.dataset.isList=!!list;a.href='https://www.youtube.com/watch?v='+v;a.textContent=v;p.querySelector('.ytp-fullscreen-grid-stills-container').append(a)}}
+function endVideo(){const p=document.querySelector('.html5-video-player');p.classList.remove('ytp-fullscreen-grid-active');p.classList.add('ended-mode');p.querySelector('video').dispatchEvent(new Event('ended'))}
 </script>"""
 
 

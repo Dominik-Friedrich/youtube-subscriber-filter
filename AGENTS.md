@@ -7,7 +7,8 @@ does, how to install it and how to release it; this file covers what isn't obvio
 
 - Firefox only, Manifest V3, plain JavaScript. No bundler, no runtime dependencies.
 - Independent of BlockTube: don't use, modify or integrate it.
-- Filters the homepage (path exactly `/`) and, on `/watch`, the sidebar. Nothing else. Each has its own setting, on by default.
+- Filters the homepage (path exactly `/`) and, on `/watch`, the sidebar and the suggestions after
+  a video. Nothing else. Each has its own setting, on by default.
 - Default minimum 5,000. Strictly below is hidden; equal or above is shown.
 - **Unknown is never zero.** A missing, hidden or unparsable count is `null` and is shown by
   default. A failed request or an unrecognised response always shows the video, even with "hide
@@ -34,6 +35,8 @@ content.js ──"ysf:lookup"──▶ background.js ─▶ SubscriberService (q
   in the MutationObserver callback, before the card is painted. Don't make that path async.
 - `PLACES` in `content.js` lists where videos are filtered. `html[data-ysf-active]` holds the
   names of the active ones, and `content.css` only acts on those.
+- Links in the player are decided about a second after they change, not in the callback: they are
+  in the page long before they are visible, and their channels come from data that arrives later.
 - Hidden sidebar cards make YouTube load more, without anyone scrolling. `sidebarLookups`
   bounds the lookups this causes. Don't remove it.
 - Files are classic scripts that attach to `globalThis.YSF`, so the background script, content
@@ -78,6 +81,12 @@ Observed on the live site. None of it is documented, so check again before relyi
 - **Sidebar:** plain `yt-lockup-view-model` cards with the same data as on the homepage. Shorts
   are `LOCKUP_CONTENT_TYPE_SHORT` there and do carry a channel. Hiding all cards made YouTube
   load 128 more within seconds.
+- **After a video:** twelve `.ytp-modern-videowall-still` links in `.ytp-fullscreen-grid`, created
+  while the video plays. CSS shows the first three by `:nth-child`, four from 2200 px, so hiding
+  one leaves a gap unless another is revealed. They hold a video ID and a channel name, no ID.
+- **Watch page data:** `ytd-watch-flexy`'s `data` has the end-screen videos with their channel
+  IDs, but none for collaborations. Those are judged by their sidebar card or shown;
+  oEmbed names only the uploader. The data follows navigation; `ytInitialData` does not.
 - **Grid margins:** the first card in each row has no left margin. Hiding cards moves others
   between rows, so `content.css` evens the margins out. Without that rule the columns go jagged.
 
@@ -95,7 +104,8 @@ Observed on the live site. None of it is documented, so check again before relyi
   with `tests/builders.js` and the page in `fake_youtube.py`.
 - **Not verified during development:** the add-on running on a real, filled homepage. Signed-out
   sessions get an empty one. Card data was checked on live sidebar and channel-page cards.
-  The watch page was inspected signed out, in a Chromium browser, not in Firefox.
+  The watch page was inspected signed out, in a Chromium browser, not in Firefox. Its fullscreen
+  view and signed-in version haven't been checked.
 
 ## Packaging and releases
 

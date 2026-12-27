@@ -23,8 +23,8 @@ The toolbar button opens the settings.
 
 ## What gets hidden
 
-- Videos on the homepage and in the recommendations next to a video. Search, subscriptions and
-  channel pages are untouched.
+- Videos on the homepage, in the recommendations next to a video, and among the suggestions
+  the player shows when a video ends. Search, subscriptions and channel pages are untouched.
 - Each of these places can be switched off in the settings.
 - A video is hidden when its channel is **below** the minimum, which can be up to 1,000,000. Unknown
   counts are shown (this can be changed).
@@ -35,7 +35,8 @@ The toolbar button opens the settings.
   settings by @handle, link or channel ID, or with one click in the list of cached channels.
   The whitelist stays until you remove a channel or uninstall the add-on: clearing the cache
   and restoring the defaults don't affect it.
-- Shorts are filtered too, and can be excluded. Playlists, mixes, ads and posts are left alone.
+- Shorts are filtered too, and can be excluded. Playlists, mixes, ads and posts are left alone,
+  and so are the cards creators place over the end of their videos.
 - YouTube loads more recommendations when many are hidden. After 60 lookups without
   scrolling, further ones are shown unfiltered until you scroll further down. The number can be
   changed in the settings.
@@ -47,7 +48,7 @@ The toolbar button opens the settings.
 | File                        | Role                                                        |
 |-----------------------------|-------------------------------------------------------------|
 | `content.js`, `content.css` | Watch the page, decide and hide cards, perform requests     |
-| `card-parser.js`            | Card → video and channel IDs                                |
+| `card-parser.js`            | Card or player link → video and channel IDs                 |
 | `subscriber-service.js`     | YouTube requests and responses, count parsing, lookup queue |
 | `cache.js`                  | Cache in `browser.storage.local`, keyed by channel ID       |
 | `background.js`             | Connects the queue, the cache and all YouTube tabs          |
@@ -56,6 +57,7 @@ The toolbar button opens the settings.
 
 **Finding the channel.** Current cards often have no channel link, so the channel ID is read
 from the card component's data. Channel links are the fallback, then YouTube's oEmbed endpoint.
+Links in the player hold only a video ID, which is looked up in the sidebar and the page's data.
 
 **Finding the count.** Channel HTML pages can't be used: without cookies, requests from the EU
 fail, apparently because YouTube redirects them to its consent page. The extension asks the JSON
@@ -113,4 +115,5 @@ once, so if a release fails after signing, release the next version instead. For
 
 **If everything is shown again after a YouTube update:** open the settings page. Channels listed
 as "Unknown" point to `parseChannelResponse` in `subscriber-service.js`. No channels listed at
-all points to `parseCardData` in `card-parser.js`.
+all points to `parseCardData` in `card-parser.js`. If only the suggestions in the player are
+affected, look at the selectors in `PLAYER_PARTS` in `content.js`.

@@ -7,6 +7,7 @@
     enabled: true,
     filterHome: true,
     filterSidebar: true,
+    filterEndScreen: true,
     minSubscribers: 5000,
     unknownPolicy: "allow", // "allow" | "hide"
     includeShorts: true,
@@ -20,7 +21,7 @@
   });
 
   /** One on/off setting for each place that is filtered. */
-  YSF.PLACE_SETTINGS = Object.freeze(["filterHome", "filterSidebar"]);
+  YSF.PLACE_SETTINGS = Object.freeze(["filterHome", "filterSidebar", "filterEndScreen"]);
 
   // [min, max] for numeric settings
   YSF.LIMITS = Object.freeze({

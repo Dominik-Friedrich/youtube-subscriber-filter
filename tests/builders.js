@@ -13,6 +13,9 @@ const lockup = (videoId, image, extra = {}) => ({
     },
   },
 });
+const byline = (ids) => ({
+  runs: ids.map((id) => ({ text: "x", navigationEndpoint: id ? { browseEndpoint: { browseId: id } } : undefined })),
+});
 module.exports = {
   id: (n) => "UC" + String(n).padStart(22, "0"),
   videoCard: (videoId, id) => lockup(videoId, { decoratedAvatarViewModel: tap(id) }),
@@ -31,6 +34,12 @@ module.exports = {
     }),
   sidebarShort: (videoId, id) =>
     lockup(videoId, { decoratedAvatarViewModel: tap(id) }, { contentType: "LOCKUP_CONTENT_TYPE_SHORT" }).content.lockupViewModel,
+  // [videoId, ...channel IDs]; null stands for a channel named without its ID
+  watchData: (suggestions) => ({ playerOverlays: { playerOverlayRenderer: {
+    endScreen: { watchNextEndScreenRenderer: { results: suggestions.map(([videoId, ...owners]) => ({
+      endScreenVideoRenderer: { videoId, shortBylineText: byline(owners) },
+    })) } },
+  } } }),
   shortCard: (videoId) => ({
     content: { shortsLockupViewModel: { onTap: { innertubeCommand: { reelWatchEndpoint: { videoId } } } } },
   }),

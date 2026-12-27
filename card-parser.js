@@ -1,6 +1,6 @@
 "use strict";
 /*
- * Works out which video and channel(s) a card belongs to.
+ * Works out which video and channel(s) a card or a link in the player belongs to.
  *
  * Current cards often have no channel link in the DOM (the avatar is a plain
  * button), so the component's own data is read first: it holds the canonical
@@ -147,6 +147,60 @@
       }
     }
     return parseCardDom(card);
+  };
+
+  // --- Links in the player --------------------------------------------------
+
+  /**
+   * Response behind a watch page -> Map of video ID -> channel IDs, or null for
+   * a video whose channels aren't all known. Collaborations are named without
+   * IDs, and oEmbed only knows the uploader. Judging such a video by some of its
+   * channels could hide it wrongly.
+   */
+  YSF.parseWatchData = (data) => {
+    const owners = new Map();
+    const overlay = data?.playerOverlays?.playerOverlayRenderer;
+    const add = (video, byline) => {
+      const ids = list(byline?.runs).map((run) => run?.navigationEndpoint?.browseEndpoint?.browseId);
+      if (isVideo(video?.videoId) && ids.length) owners.set(video.videoId, ids.every(isId) ? ids : null);
+    };
+    for (const item of list(overlay?.endScreen?.watchNextEndScreenRenderer?.results)) {
+      add(item?.endScreenVideoRenderer, item?.endScreenVideoRenderer?.shortBylineText);
+    }
+    return owners;
+  };
+
+  /**
+   * Links in the player hold a video ID but no channel. The same videos are in
+   * the sidebar and in the data of the page, which do name it.
+   * @returns {Map<string, object | null>} video ID -> card as from parseCard, or null if undecidable
+   */
+  YSF.watchPageOwners = (doc) => {
+    const owners = new Map();
+    const page = doc.querySelector("ytd-watch-flexy");
+    try {
+      for (const [videoId, ids] of YSF.parseWatchData(page && elementData(page))) {
+        owners.set(videoId, ids && result("video", videoId, ids));
+      }
+    } catch {
+      /* unexpected shape; the sidebar may still help */
+    }
+    for (const card of doc.querySelectorAll(YSF.SIDEBAR_SELECTOR)) {
+      const parsed = YSF.parseCard(card);
+      if (parsed && !parsed.refs[0].videoId) owners.set(parsed.videoId, parsed);
+    }
+    return owners;
+  };
+
+  /** Same result as parseCard, for a link in the player. */
+  YSF.parsePlayerLink = (link, owners) => {
+    if (link.closest('[data-is-list="true"], [data-is-mix="true"]')) return null;
+    const { pathname, searchParams } = new URL(link.getAttribute("href") || "", "https://www.youtube.com");
+    const short = pathname.match(/^\/shorts\/([^/]+)/)?.[1];
+    const videoId = short || searchParams.get("v");
+    if (!isVideo(videoId) || searchParams.has("list")) return null;
+    if (owners.has(videoId)) return owners.get(videoId);
+    return result(short ? "short" : "video", videoId, []);
   };
 
   if (typeof module !== "undefined") module.exports = YSF;

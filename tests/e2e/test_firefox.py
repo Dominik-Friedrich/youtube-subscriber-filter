@@ -219,6 +219,9 @@ try:
     def shown_ids(selector):
         return js("return [...document.querySelectorAll(arguments[0])].filter(e=>e.getClientRects().length&&getComputedStyle(e).visibility==='visible').map(e=>e.id)", selector)
 
+    def tiles():
+        return [i.removeprefix("tile-") for i in shown_ids(".ytp-modern-videowall-still")]
+
     def on_watch(script):
         driver.switch_to.window(page)
         return js(script)
@@ -227,18 +230,44 @@ try:
         driver.switch_to.window(next(h for h in driver.window_handles if h != page))
 
     side = "ytd-watch-next-secondary-results-renderer yt-lockup-view-model"
-    on_watch("""go('/watch?v=aaaaaaaaaaa');
+    high = [f"vid0000010{i}" for i in range(5)]
+    on_watch(f"""go('/watch?v=aaaaaaaaaaa');
         fetched = 99;
-        watch();
+        watch([['vid00000100',5],['vid00000004',4],['collabTile1',null],['{high[1]}',5],['bareLow0003'],['{high[2]}',2],['{high[3]}',5]]);
         side('sideHigh', sideVideo('vid00000100',5)); side('sideLow', sideVideo('vid00000004',4)); side('sideUnknown', sideVideo('vid00000003',3));
         side('sideMixed', collab('vid00000007',4,5).content.lockupViewModel); side('collabLowSide', collab('collabTile1',4,11).content.lockupViewModel);
-        side('sideShort', lock('shortLow002',{decoratedAvatarViewModel:tap(cid(4))},'SHORT').content.lockupViewModel);
-        side('sidePlaylist', lock('PL2',{decoratedAvatarViewModel:tap(cid(4))},'PLAYLIST').content.lockupViewModel)""")
+        side('sideShort', lock('shortLow002',{{decoratedAvatarViewModel:tap(cid(4))}},'SHORT').content.lockupViewModel);
+        side('sidePlaylist', lock('PL2',{{decoratedAvatarViewModel:tap(cid(4))}},'PLAYLIST').content.lockupViewModel)""")
     check("the sidebar is filtered like the homepage", wait(lambda: shown_ids(side) == ["sideHigh", "sideUnknown", "sideMixed", "sidePlaylist"]) or shown_ids(side))
+    wait(lambda: js("return !document.querySelector(arguments[0] + '[data-ysf=pending]')", side))
+    before = len(yt.log)
+    time.sleep(1.5)
+    js("endVideo(); document.querySelector('.html5-video-player').classList.add('ytp-fullscreen-grid-active')")
+    time.sleep(0.5)
+    check("after the video, the next allowed suggestions move up", tiles(), ["vid00000100", high[1], high[2]])
+    check("...and only the one missing from the page's data is looked up", [r["path"][:7] for r in yt.log[before:]], ["/oembed"])
+
+    js(f"watch([['vid00000004',4],['PLtile00001',4,true],['bareLow0001',null]], ['{high[1]}',5])")
+    time.sleep(1.3)
+    js("endVideo(); document.querySelector('.html5-video-player').classList.add('ytp-fullscreen-grid-active')")
+    check("playlists and collaborations with unknown members are shown", tiles(), ["PLtile00001", "bareLow0001"])
+
+    js("watch([['vid00000004',4],['bareLow0002']])")
+    time.sleep(1.3)
+    js("endVideo(); document.querySelector('.html5-video-player').classList.add('ytp-fullscreen-grid-active')")
+    check("a grid with nothing left disappears", js("return getComputedStyle(document.querySelector('.ytp-fullscreen-grid')).display"), "none")
+    js("go('/watch?v=bbbbbbbbbbb')")
+
+    to_settings()
+    set_field("filterEndScreen", False)
+    on_watch("endVideo(); document.querySelector('.html5-video-player').classList.add('ytp-fullscreen-grid-active')")
+    check("suggestions after a video can be left alone", tiles(), ["vid00000004", "bareLow0002"])
+    js("side('sideLow', sideVideo('vid00000004',4))")
+    check("...while the sidebar is still filtered", wait(lambda: shown_ids(side) == []))
     to_settings()
     set_field("filterSidebar", False)
     on_watch("0")
-    check("the sidebar can be left alone", wait(lambda: "sideLow" in shown_ids(side)))
+    check("the sidebar can be left alone", wait(lambda: shown_ids(side) == ["sideLow"]))
     js("go('/')")
     check("going back to the homepage filters it", wait(lambda: hidden() == sorted(set(LOW) - {"low300", "collabLow", "low4990"})) or hidden())
     to_settings()
@@ -246,10 +275,10 @@ try:
     check("the homepage can be left alone", on_page([]))
     js("document.getElementById('defaults').click()")
     time.sleep(0.4)
-    check("defaults filter everywhere", js("return ['filterHome','filterSidebar'].map(n=>document.forms[0].elements[n].checked)"), [True] * 2)
+    check("defaults filter everywhere", js("return ['filterHome','filterSidebar','filterEndScreen'].map(n=>document.forms[0].elements[n].checked)"), [True] * 3)
 
     before = len(yt.log)
-    on_watch("go('/watch?v=ccccccccccc'); watch(); fetched=0; window.loader=setInterval(moreWhenVisible, 100)")
+    on_watch("go('/watch?v=ccccccccccc'); watch([]); fetched=0; window.loader=setInterval(moreWhenVisible, 100)")
     time.sleep(4)
     loaded = js("return document.querySelectorAll(arguments[0]).length", side)
     asked = len(yt.log) - before

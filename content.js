@@ -5,6 +5,7 @@
   const HOLD_MS = 2500; // longest time a card stays invisible while being looked up
   const RETRY_MS = 70_000; // the service itself refuses repeats for 60 s
   const MAX_RETRIES = 10;
+  const SETTLE_MS = 1000; // time for the page's data to arrive before the player is read
   const root = document.documentElement;
 
   let settings = null; // null until storage has been read
@@ -54,6 +55,14 @@
    * Where videos are filtered. `name` is what content.css looks for in
    * html[data-ysf-active], `setting` switches the place on or off.
    */
+  const PLAYER_PARTS = [
+    {
+      name: "endscreen",
+      setting: "filterEndScreen",
+      path: "/watch",
+      selector: ".ytp-fullscreen-grid .ytp-modern-videowall-still",
+    },
+  ];
   const SIDEBAR = {
     name: "sidebar",
     setting: "filterSidebar",
@@ -63,8 +72,11 @@
   const PLACES = [
     { name: "home", setting: "filterHome", path: "/", selector: YSF.CARD_SELECTOR, owns: isHomeCard },
     SIDEBAR,
+    ...PLAYER_PARTS,
   ];
-  const ANY_CARD = PLACES.map((place) => place.selector).join();
+  const CARDS = PLACES.filter((place) => !PLAYER_PARTS.includes(place));
+  const ANY_CARD = CARDS.map((place) => place.selector).join();
+  const ANY_PLAYER_LINK = PLAYER_PARTS.map((place) => place.selector).join();
 
   const isActive = (place) =>
     settings !== null &&
@@ -121,8 +133,7 @@
   }
 
   /** @returns whether the card was new and is being handled */
-  function process(card, place) {
-    const parsed = YSF.parseCard(card);
+  function process(card, place, parsed = YSF.parseCard(card)) {
     const signature = parsed ? parsed.kind + parsed.videoId + parsed.refs.map(refKey) : "";
     let state = cards.get(card);
     // YouTube reuses elements for other videos, so compare content, not elements.
@@ -134,8 +145,8 @@
   }
 
   /** Decides a card again even if it is unchanged: the settings may not be. */
-  function refresh(card, place) {
-    if (!process(card, place)) start(card, cards.get(card));
+  function refresh(card, place, parsed) {
+    if (!process(card, place, parsed)) start(card, cards.get(card));
   }
 
   function start(card, state) {
@@ -236,6 +247,29 @@
     }
   }
 
+  // --- The player ---------------------------------------------------------
+
+  /*
+   * The suggestions shown after a video are already in the page while the video
+   * plays. They are read a moment after they change, when the page's data has caught
+   * up, so that finding their channels rarely needs a request.
+   */
+  let playerTimer = 0;
+
+  function readPlayerSoon() {
+    playerTimer ||= setTimeout(readPlayer, SETTLE_MS);
+  }
+
+  function readPlayer() {
+    clearTimeout(playerTimer);
+    playerTimer = 0;
+    const parts = PLAYER_PARTS.filter(isActive);
+    const links = parts.flatMap((place) => cardsOf(place).map((link) => [link, place]));
+    if (!links.length) return;
+    const owners = YSF.watchPageOwners(document);
+    for (const [link, place] of links) refresh(link, place, YSF.parsePlayerLink(link, owners));
+  }
+
   // --- Watching the page --------------------------------------------------
 
   /** @returns whether the active places changed */
@@ -248,9 +282,10 @@
   }
 
   function refreshAll() {
-    for (const place of PLACES.filter(isActive)) {
+    for (const place of CARDS.filter(isActive)) {
       for (const card of cardsOf(place)) refresh(card, place);
     }
+    readPlayerSoon();
   }
 
   function syncActive() {
@@ -301,14 +336,19 @@
         touched.add(owner);
         continue;
       }
+      if (target.closest?.(ANY_PLAYER_LINK)) {
+        readPlayerSoon();
+        continue;
+      }
       for (const node of addedNodes) {
         if (node.nodeType !== Node.ELEMENT_NODE) continue;
         if (node.matches(ANY_CARD)) touched.add(node);
         else node.querySelectorAll(ANY_CARD).forEach((card) => touched.add(card));
+        if (node.matches(ANY_PLAYER_LINK) || node.querySelector(ANY_PLAYER_LINK)) readPlayerSoon();
       }
     }
     for (const card of touched) {
-      const place = PLACES.find(({ selector }) => card.matches(selector));
+      const place = CARDS.find(({ selector }) => card.matches(selector));
       if (card.isConnected && place && isActive(place) && (!place.owns || place.owns(card))) process(card, place);
     }
   });
@@ -319,9 +359,16 @@
     attributeFilter: ["href", "page-subtype"],
   });
 
+  // The video is over: read the player now rather than in a moment. Media events
+  // don't bubble, hence the capturing listener.
+  document.addEventListener("ended", readPlayer, true);
+
   // Single-page navigation; the observer above also notices path changes.
   for (const name of ["yt-navigate-start", "yt-navigate-finish", "yt-page-data-updated"]) {
-    document.addEventListener(name, syncActive);
+    document.addEventListener(name, () => {
+      syncActive();
+      readPlayerSoon(); // its links may have changed before the page's data did
+    });
   }
   window.addEventListener("popstate", syncActive);
   window.addEventListener("pageshow", syncActive);

@@ -31,3 +31,29 @@ html[data-ysf-active~="sidebar"] ytd-watch-next-secondary-results-renderer yt-lo
 html[data-ysf-active~="sidebar"] ytd-watch-next-secondary-results-renderer yt-lockup-view-model[data-ysf="pending"] {
   visibility: hidden !important;
 }
+
+/* Watch page: the suggestions in the player. */
+
+/* After the video, YouTube shows only the first three of its twelve suggestions, four
+   in a very wide window, and picks them by position. Pick from those that aren't hidden. */
+html[data-ysf-active~="endscreen"] .ended-mode.ytp-fullscreen-grid-active:not(.ytp-enable-horizontal-endscreen-shelf) .ytp-modern-videowall-still:nth-child(-n+3 of :not([data-ysf="hide"])) {
+  display: flex !important;
+}
+
+@media (min-width: 2200px) {
+  html[data-ysf-active~="endscreen"] .ended-mode.ytp-fullscreen-grid-active:not(.ytp-enable-horizontal-endscreen-shelf) .ytp-modern-videowall-still:nth-child(4 of :not([data-ysf="hide"])) {
+    display: flex !important;
+  }
+}
+
+html[data-ysf-active~="endscreen"] .ytp-fullscreen-grid .ytp-modern-videowall-still[data-ysf="hide"] {
+  display: none !important;
+}
+
+html[data-ysf-active~="endscreen"] .ytp-fullscreen-grid .ytp-modern-videowall-still[data-ysf="pending"] {
+  visibility: hidden !important;
+}
+
+html[data-ysf-active~="endscreen"] .ytp-fullscreen-grid:has([data-ysf="hide"]):not(:has(.ytp-modern-videowall-still:not([data-ysf="hide"]))) {
+  display: none !important;
+}
