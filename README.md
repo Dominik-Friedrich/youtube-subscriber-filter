@@ -24,7 +24,8 @@ The toolbar button opens the settings.
 ## What gets hidden
 
 - Videos on the homepage, in the recommendations next to a video, and among the suggestions
-  the player shows when a video ends. This includes livestreams. Search, subscriptions and channel pages are untouched.
+  the player shows when a video ends. This includes livestreams. Search, subscriptions and
+  channel pages are untouched.
 - Autoplay is cancelled when the next video is one that would be hidden. In playlists and mixes
   it isn't. The player's Next button can still lead to such a video.
 - Each of these places can be switched off in the settings.
@@ -32,7 +33,8 @@ The toolbar button opens the settings.
   counts are shown (this can be changed).
 - YouTube rounds counts down to three digits: "12.3K" is anything from 12,300 to 12,399.
   A video is hidden only if the whole range is below the minimum.
-- Collaborations are hidden only if every channel on them is below the minimum.
+- Collaborations are hidden only if every channel on them is below the minimum. In the player,
+  they are shown if YouTube's page doesn't say who all the channels are.
 - Whitelisted channels are always shown, and so are collaborations with them. Add them in the
   settings by @handle, link or channel ID, or with one click in the list of cached channels.
   The whitelist stays until you remove a channel or uninstall the add-on: clearing the cache

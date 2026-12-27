@@ -3,12 +3,26 @@
 Context for anyone, human or AI, changing this repository. `README.md` covers what the add-on
 does, how to install it and how to release it; this file covers what isn't obvious from the code.
 
+## Keep the documentation current
+
+**A change isn't finished until `README.md` and this file match it.** Update them in the same
+commit as the code, without being asked, and check them before every commit:
+
+- `README.md`: anything a user can notice. What is filtered and where, settings and their
+  defaults, limits, privacy, installation, and the release process. Also the file table and
+  "How it works" when files or their roles change.
+- This file: requirements, architecture, what was learned about YouTube, and what has or hasn't
+  been verified. Correct or remove statements that no longer hold instead of adding to them.
+
+If a change needs neither, for example a pure refactoring, leave both alone.
+
 ## Requirements to preserve
 
 - Firefox only, Manifest V3, plain JavaScript. No bundler, no runtime dependencies.
 - Independent of BlockTube: don't use, modify or integrate it.
-- Filters the homepage (path exactly `/`) and, on `/watch` and `/live/…`, the sidebar, the suggestions after a
-  video and autoplay's next video. Nothing else. Each has its own setting, on by default.
+- Filters the homepage (path exactly `/`) and, on `/watch` and `/live/…`, the sidebar, the
+  suggestions after a video and autoplay's next video. Nothing else. Each has its own setting, on
+  by default.
 - Autoplay is only ever cancelled, never redirected, and never in a playlist or mix.
 - Default minimum 5,000. Strictly below is hidden; equal or above is shown.
 - **Unknown is never zero.** A missing, hidden or unparsable count is `null` and is shown by
@@ -141,4 +155,3 @@ Observed on the live site. None of it is documented, so check again before relyi
 - Comments explain why, not what. Match the existing formatting (two spaces, double quotes).
 - Interface text is plain English in sentence case. Build DOM with `textContent`, never
   `innerHTML`: channel names come from YouTube.
-- Update `README.md` when behaviour, privacy or the release process changes.
